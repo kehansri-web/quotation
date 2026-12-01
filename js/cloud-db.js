@@ -247,6 +247,8 @@ class CloudDatabaseEngine {
           company_email: configData.companyEmail || configData.company_email,
           company_phone: configData.companyPhone || configData.company_phone,
           company_address: configData.companyAddress || configData.company_address,
+          company_logo: configData.company_logo || configData.companyLogo || null,
+          bank_accounts_json: configData.bank_accounts ? JSON.stringify(configData.bank_accounts) : null,
           updated_at: new Date().toISOString()
         };
 

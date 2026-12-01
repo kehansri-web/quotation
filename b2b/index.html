@@ -1,0 +1,2577 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KehanSri Quotation Maker - B2B Commercial Portal</title>
+  <meta name="description"
+    content="KehanSri Quotation Maker - Dedicated enterprise B2B partner portal for KehanSri Energy (OPC) Private Limited. Manage commercial solar quotations, authorized dealer pricing, and generate official Proforma Invoices (PI).">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+  <link rel="alternate icon" type="image/x-icon" href="../favicon.ico">
+  <link rel="shortcut icon" href="../favicon.ico">
+  <link rel="apple-touch-icon" href="../assets/favicon.svg">
+
+  <!-- Modern Typography (Outfit for Headers + Inter for Tabular Data) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Outfit:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@700;800&display=swap"
+    rel="stylesheet">
+
+  <!-- Self-Healing Storage Quota Guard -->
+  <script>
+    (function () {
+      try {
+        const testK = '__quota_test__';
+        localStorage.setItem(testK, testK);
+        localStorage.removeItem(testK);
+      } catch (e) {
+        if (e.name === 'QuotaExceededError' || (e.message && e.message.toLowerCase().includes('quota'))) {
+          console.warn('LocalStorage quota saturated! Executing automatic cache purge...');
+          const purgeList = [
+            'quotecraft_cloud_quotes_cache',
+            'quotecraft_quotes_local_cache',
+            'quotecraft_users_cache',
+            'b2b_custom_signature',
+            'quotecraft_saved_quotes_backup',
+            'kehansri_b2b_quotes',
+            'kehansri_b2b_pis'
+          ];
+          purgeList.forEach(k => { try { localStorage.removeItem(k); } catch (_) {} });
+        }
+      }
+    })();
+  </script>
+
+  <!-- Client-side PDF Generation Engine -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+  <!-- Stylesheets -->
+  <link rel="stylesheet" href="../styles/solar-proposal.css?v=3.8">
+  <link rel="stylesheet" href="styles/b2b.css?v=3.8">
+</head>
+
+<body>
+
+  <!-- =========================================================================
+       1. B2B AUTHENTICATION MODAL (PROTECTED LOGIN GATE)
+       ========================================================================= -->
+  <!-- =========================================================================
+       1. B2B AUTHENTICATION MODAL (PROTECTED SPLIT-CARD LOGIN GATE)
+       ========================================================================= -->
+  <div id="b2b-login-modal" class="b2b-modal-backdrop" style="display: flex;">
+    <div class="auth-split-card b2b-split-card">
+
+      <!-- LEFT HERO ARTWORK PANEL -->
+      <div class="auth-hero-panel">
+        <!-- Ambient Glowing Disc at top right of hero -->
+        <div class="hero-glow-circle"></div>
+
+        <!-- 45-degree Diagonal Capsule Artwork -->
+        <div class="hero-capsules-art" aria-hidden="true">
+          <div class="cap-pill cap-orange-main"></div>
+          <div class="cap-pill cap-violet-overlap"></div>
+          <div class="cap-pill cap-magenta-bottom"></div>
+          <div class="cap-pill cap-lavender-ghost"></div>
+          <div class="cap-pill cap-amber-mid"></div>
+          <div class="cap-streak cap-streak-orange"></div>
+          <div class="cap-streak cap-streak-yellow"></div>
+          <div class="cap-streak cap-streak-pink"></div>
+        </div>
+
+        <!-- Hero Typography & Content -->
+        <div class="hero-content">
+          <div class="hero-brand-badge">
+            <span class="hero-sun-glyph">🏢</span>
+            <span class="hero-brand-name">KehanSri B2B Commercial</span>
+          </div>
+
+          <h1 class="hero-heading">Welcome to<br><span>KehanSri</span><br>Quotation Maker</h1>
+          <p class="hero-description">
+            Dedicated enterprise commercial partner portal for KehanSri Energy. Manage partner tier quotes, custom multi-brand equipment pricing, and generate signed Proforma Invoices (PI).
+          </p>
+
+          <div class="hero-highlights">
+            <div class="hero-pill-badge">
+              <span class="badge-bullet"></span>
+              <span>Commercial Proforma Invoices</span>
+            </div>
+            <div class="hero-pill-badge">
+              <span class="badge-bullet"></span>
+              <span>Multi-Brand Partner Selector</span>
+            </div>
+            <div class="hero-pill-badge">
+              <span class="badge-bullet"></span>
+              <span>Interactive Digital Signature Pad</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT FORM PANEL (Crisp White Card with Lavender Pill Inputs) -->
+      <div class="auth-form-panel">
+        <!-- USER LOGIN Heading -->
+        <div class="auth-form-header">
+          <h2 class="auth-login-title">USER LOGIN</h2>
+        </div>
+
+        <!-- 3-Way Role Switcher Tabs (B2B Executive, B2C Executive, Admin) -->
+        <div class="auth-role-tabs">
+          <button type="button" class="auth-role-btn active" id="b2b-tab-exec" data-role="b2b">
+            <span>🏢</span>
+            <span>B2B Portal</span>
+          </button>
+          <button type="button" class="auth-role-btn" id="b2b-tab-sales" data-role="b2c">
+            <span>☀️</span>
+            <span>B2C Sales</span>
+          </button>
+          <button type="button" class="auth-role-btn" id="b2b-tab-admin" data-role="admin">
+            <span>🛡️</span>
+            <span>Admin</span>
+          </button>
+        </div>
+
+        <!-- Role Info Hint -->
+        <div id="b2b-role-hint-box" class="auth-hint-box">
+          <strong>🏢 B2B Commercial Gateway:</strong> Access commercial quotations, authorized dealer pricing, and Proforma Invoices (PI).
+        </div>
+
+        <!-- Login Alert / Error Message -->
+        <div id="b2b-login-error" class="auth-error-box" style="display: none;"></div>
+        <div id="b2b-login-info" class="auth-hint-box" style="display: none; background: #eff6ff; border-color: #bfdbfe; color: #1d4ed8;"></div>
+
+        <!-- Login Form -->
+        <form id="b2b-login-form" class="auth-login-form">
+          <!-- Username / Email Pill Input -->
+          <div class="auth-input-pill-group">
+            <span class="auth-input-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                <circle cx="12" cy="7" r="4"></circle>
+              </svg>
+            </span>
+            <input type="text" id="b2b-inp-user" class="auth-pill-field" placeholder="Username or Work Email" required autocomplete="username">
+          </div>
+
+          <!-- Password Pill Input with Visibility Toggle -->
+          <div class="auth-input-pill-group">
+            <span class="auth-input-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+              </svg>
+            </span>
+            <input type="password" id="b2b-inp-pass" class="auth-pill-field" placeholder="Password" required autocomplete="current-password">
+            <button type="button" id="btn-toggle-b2b-pass" class="auth-eye-btn" title="Show/Hide Password" aria-label="Toggle password visibility">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+            </button>
+          </div>
+
+          <!-- Options Row: Remember Checkbox & Link -->
+          <div class="auth-options-row">
+            <label class="auth-remember-check">
+              <input type="checkbox" id="b2b-remember" checked>
+              <span class="auth-custom-check">
+                <svg width="11" height="9" viewBox="0 0 12 10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="1.5 5.5 4.5 8.5 10.5 1.5"></polyline>
+                </svg>
+              </span>
+              <span class="auth-check-text">Remember</span>
+            </label>
+            <a href="../" class="auth-sub-link">☀️ B2C Portal →</a>
+          </div>
+
+          <!-- Rounded Pill Gradient Log In Button -->
+          <button type="submit" id="b2b-login-submit" class="auth-login-pill-btn">
+            <span>Log In</span>
+          </button>
+        </form>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       2. MAIN B2B WORKSPACE LAYOUT (VISIBLE AFTER AUTHENTICATION)
+       ========================================================================= -->
+  <div id="b2b-main-app" class="b2b-app-layout" style="display: none;">
+
+    <!-- Left Navigation Sidebar -->
+    <aside class="b2b-sidebar">
+      <div class="b2b-sidebar-header">
+        <div
+          style="width: 40px; height: 40px; border-radius: 11px; background: linear-gradient(135deg, #0071e3, #42a5f5); display: flex; align-items: center; justify-content: center; font-size: 1.25rem; color: #fff; box-shadow: 0 4px 10px rgba(0, 113, 227, 0.3);">
+          ⚡
+        </div>
+        <div class="b2b-brand-text">
+          <h2 id="b2b-sidebar-brand-name">KehanSri Quotation Maker</h2>
+          <span id="b2b-sidebar-brand-sub">Commercial &amp; PI CRM</span>
+        </div>
+      </div>
+
+      <ul class="b2b-nav-menu">
+        <li>
+          <a class="b2b-nav-item active" data-view="dashboard">
+            <span class="icon">📊</span>
+            <span>Dashboard</span>
+          </a>
+        </li>
+        <li>
+          <a class="b2b-nav-item" data-view="create-quote">
+            <span class="icon">📝</span>
+            <span>Create Quote / PI</span>
+          </a>
+        </li>
+        <li>
+          <a class="b2b-nav-item" data-view="quotes-list">
+            <span class="icon">📋</span>
+            <span>B2B Quotations</span>
+          </a>
+        </li>
+        <li>
+          <a class="b2b-nav-item" data-view="pi-list">
+            <span class="icon">📑</span>
+            <span>Proforma Invoices</span>
+          </a>
+        </li>
+        <li>
+          <a class="b2b-nav-item" data-view="approvals" id="nav-item-approvals">
+            <span class="icon">🛡️</span>
+            <span>Approvals</span>
+            <span class="b2b-nav-counter-badge" id="nav-approvals-badge" style="display: none;">0</span>
+          </a>
+        </li>
+        <li>
+          <a class="b2b-nav-item" data-view="dealers">
+            <span class="icon">🏢</span>
+            <span>Dealer Directory</span>
+          </a>
+        </li>
+        <li>
+          <a class="b2b-nav-item" data-view="products">
+            <span class="icon">📦</span>
+            <span>Product Catalog</span>
+          </a>
+        </li>
+        <li class="admin-only" style="display: none;">
+          <a class="b2b-nav-item" data-view="executive-hub" id="b2b-nav-executive-hub"
+            style="background: rgba(175, 82, 222, 0.1); border: 1px solid rgba(175, 82, 222, 0.25); color: #af52de; font-weight: 700;">
+            <span class="icon">🌐</span>
+            <span>Executive Hub (B2C &amp; B2B)</span>
+          </a>
+        </li>
+        <li class="manager-only">
+          <a class="b2b-nav-item" data-view="admin-console">
+            <span class="icon">⚙️</span>
+            <span>Admin Console</span>
+          </a>
+        </li>
+        <li class="manager-only">
+          <a class="b2b-nav-item" data-view="team">
+            <span class="icon">👥</span>
+            <span>Team &amp; Roles</span>
+          </a>
+        </li>
+      </ul>
+
+      <div class="b2b-sidebar-footer">
+        <a href="../" class="btn-b2c-bridge" title="Open the B2C Residential Solar Calculator">
+          <span>🏠 B2C Residential Portal</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Workspace Right Container -->
+    <div class="b2b-main-wrapper">
+
+      <!-- Topbar -->
+      <header class="b2b-topbar">
+        <div class="b2b-page-title">
+          <h1 id="b2b-active-title">B2B Commercial Dashboard</h1>
+          <p id="b2b-active-desc">Real-time overview of dealer quotations and proforma invoices</p>
+        </div>
+
+        <div class="b2b-topbar-actions">
+          <!-- Quick Brand Switcher Pill -->
+          <div
+            style="display: flex; align-items: center; gap: 4px; background: rgba(0,0,0,0.05); padding: 3px 6px; border-radius: 10px; border: 1px solid rgba(0,0,0,0.05);">
+            <button type="button" class="btn-secondary btn-sm btn-quick-brand-toggle active" data-brand="kehansri"
+              id="btn-top-brand-kehansri" style="padding: 3px 10px; font-size: 0.75rem;">
+              <span>☀️ KehanSri Tech</span>
+            </button>
+            <button type="button" class="btn-secondary btn-sm btn-quick-brand-toggle" data-brand="kenergy"
+              id="btn-top-brand-kenergy" style="padding: 3px 10px; font-size: 0.75rem;">
+              <span>⚡ K Energy</span>
+            </button>
+          </div>
+
+          <!-- Super Admin B2C Bridge Link -->
+          <a href="../" class="btn-secondary btn-sm admin-only" id="b2b-top-b2c-portal-btn"
+            style="display: none; padding: 4px 12px; font-size: 0.78rem; font-weight: 700; color: #248a3d; border-color: rgba(52, 199, 89, 0.35); text-decoration: none; align-items: center; gap: 6px;">
+            <span>☀️ Open B2C Portal ↗</span>
+          </a>
+
+          <!-- Notifications Bell & Flyout Dropdown -->
+          <div class="b2b-notif-wrapper" style="position: relative;">
+            <button type="button" id="btn-b2b-notifications" class="b2b-notif-btn" title="Approvals & Change Notifications">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+              </svg>
+              <span id="badge-topbar-notif-count" class="b2b-notif-badge" style="display: none;">0</span>
+            </button>
+
+            <div id="b2b-notif-flyout" class="b2b-notif-flyout" style="display: none;">
+              <div class="b2b-notif-header">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <span style="font-weight: 700; color: var(--text-main); font-size: 0.92rem;">Change Requests</span>
+                  <span id="flyout-pending-pill" class="b2b-badge badge-warning" style="font-size: 0.72rem; padding: 2px 7px;">0 Requests</span>
+                </div>
+                <button type="button" class="btn-text-action" id="btn-refresh-approvals" title="Refresh" style="background: none; border: none; font-size: 0.8rem; color: #0071e3; cursor: pointer; font-weight: 600;">↻ Refresh</button>
+              </div>
+              <div id="b2b-notif-list" class="b2b-notif-list">
+                <div class="b2b-notif-empty" style="padding: 24px; text-align: center; color: var(--text-muted); font-size: 0.85rem;">
+                  No pending approval requests.
+                </div>
+              </div>
+              <div class="b2b-notif-footer">
+                <a href="javascript:void(0)" onclick="window.B2BApp.switchView('approvals'); document.getElementById('b2b-notif-flyout').style.display = 'none';" style="font-size: 0.82rem; font-weight: 600; color: #0071e3; text-decoration: none;">View All Approvals Hub →</a>
+              </div>
+            </div>
+          </div>
+
+          <div class="b2b-user-profile-pill">
+            <div id="b2b-user-avatar" class="b2b-user-avatar">B</div>
+            <div class="b2b-user-meta">
+              <span id="b2b-user-display-name" class="name">B2B Team</span>
+              <span id="b2b-user-role-badge" class="b2b-role-badge role-badge-manager">Manager</span>
+            </div>
+          </div>
+
+          <button id="b2b-logout-btn" class="btn-b2b-logout" title="Sign out of B2B portal">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
+            </svg>
+            <span>Logout</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Page Content Views -->
+      <main class="b2b-page-content">
+
+        <!-- ===================================================================
+             VIEW 1: DASHBOARD
+             =================================================================== -->
+        <section id="view-dashboard" class="b2b-view active-view">
+          <!-- KPI Statistics Cards -->
+          <div class="b2b-stats-grid">
+            <div class="b2b-stat-card">
+              <div class="b2b-stat-icon stat-blue">💰</div>
+              <div class="b2b-stat-info">
+                <div class="label">B2B Pipeline Value</div>
+                <div id="stat-total-val" class="value">₹3,58,849.85</div>
+              </div>
+            </div>
+
+            <div class="b2b-stat-card">
+              <div class="b2b-stat-icon stat-green">📑</div>
+              <div class="b2b-stat-info">
+                <div class="label">Proforma Invoices (PI)</div>
+                <div id="stat-total-pi" class="value">1</div>
+              </div>
+            </div>
+
+            <div class="b2b-stat-card">
+              <div class="b2b-stat-icon stat-amber">📝</div>
+              <div class="b2b-stat-info">
+                <div class="label">Total B2B Quotes</div>
+                <div id="stat-total-quotes" class="value">0</div>
+              </div>
+            </div>
+
+            <div class="b2b-stat-card">
+              <div class="b2b-stat-icon stat-purple">🏢</div>
+              <div class="b2b-stat-info">
+                <div class="label">Active Dealers</div>
+                <div id="stat-total-dealers" class="value">2</div>
+              </div>
+            </div>
+
+            <div class="b2b-stat-card manager-only" id="dash-card-pending-approvals" onclick="window.B2BApp.switchView('approvals')" style="cursor: pointer; border-left: 4px solid #ff9500; transition: transform 0.2s ease;">
+              <div class="b2b-stat-icon stat-amber" style="background: rgba(255, 149, 0, 0.15); color: #ff9500;">⏳</div>
+              <div class="b2b-stat-info">
+                <div class="label">Pending Approvals</div>
+                <div id="stat-pending-approvals" class="value" style="color: #d97706;">0</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Manager Approvals Alert Banner (Only shows when pending requests exist) -->
+          <div id="b2b-dash-approval-alert-banner" class="manager-only" style="display: none; margin-bottom: 20px; padding: 14px 20px; background: linear-gradient(135deg, rgba(255, 149, 0, 0.12) 0%, rgba(255, 243, 205, 0.95) 100%); border: 1px solid rgba(255, 149, 0, 0.35); border-radius: 12px; align-items: center; justify-content: space-between;">
+            <div style="display: flex; align-items: center; gap: 12px;">
+              <span style="font-size: 1.5rem;">🔔</span>
+              <div>
+                <strong style="color: #92400e; font-size: 0.95rem;">Pending Edit Requests from Executives</strong>
+                <div id="b2b-dash-approval-alert-text" style="color: #78350f; font-size: 0.84rem; margin-top: 2px;">There are pending requests waiting for your approval to unlock proforma invoices.</div>
+              </div>
+            </div>
+            <button class="btn-primary btn-sm" onclick="window.B2BApp.switchView('approvals')" style="background: #ff9500; border-color: #e08300; font-weight: 600;">
+              Review Approvals →
+            </button>
+          </div>
+
+          <!-- Quick Action Bar -->
+          <div class="b2b-card"
+            style="display: flex; align-items: center; justify-content: space-between; padding: 22px 28px; background: linear-gradient(135deg, rgba(0, 113, 227, 0.06) 0%, rgba(255, 255, 255, 0.95) 100%); border: 1px solid rgba(0, 113, 227, 0.18); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); margin-bottom: 24px;">
+            <div>
+              <h3 style="font-size: 1.15rem; font-weight: 700; color: var(--text-main); letter-spacing: -0.015em;">Need to generate an official Proforma
+                Invoice?</h3>
+              <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 4px;">Create commercial dealer quotes with auto-calculated 5% /
+                18% GST and instant A4 PDF export matching the official format.</p>
+            </div>
+            <button class="btn-primary" onclick="window.B2BApp.switchView('create-quote')">
+              <span>➕ Create Commercial Quote / PI</span>
+            </button>
+          </div>
+
+          <!-- B2B Commercial Filter, Excel Export & Print Toolbar -->
+          <div class="b2b-card" style="margin-bottom: 24px; padding: 20px 24px; border: 1px solid rgba(0, 113, 227, 0.14);">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
+              <div>
+                <h3 style="font-size: 1.05rem; font-weight: 800; color: var(--text-main); display: flex; align-items: center; gap: 8px;">
+                  <span>🔍 Filter &amp; Export B2B Commercial Records</span>
+                </h3>
+                <p style="font-size: 0.82rem; color: var(--text-muted); margin-top: 2px;">Filter quotes and invoices by date range, export to Excel spreadsheets, or print executive commercial reports.</p>
+              </div>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <button type="button" class="btn-success btn-sm" id="btn-b2b-dash-export-excel" onclick="window.B2BApp.exportDashboardToExcel()" style="display: flex; align-items: center; gap: 6px; font-weight: 700;">
+                  <span>📊 Download Excel (.xlsx / CSV)</span>
+                </button>
+                <button type="button" class="btn-secondary btn-sm" id="btn-b2b-dash-print" onclick="window.B2BApp.printDashboardReport()" style="display: flex; align-items: center; gap: 6px; font-weight: 700;">
+                  <span>🖨️ Print Report</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Date Range Presets -->
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px;">
+              <span style="font-size: 0.75rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Date Filter:</span>
+              <div class="admin-preset-btn-group" id="b2b-portal-date-presets" style="display: flex; gap: 6px; flex-wrap: wrap;">
+                <button type="button" class="btn-secondary btn-sm btn-b2b-preset active" data-preset="all" onclick="window.B2BApp.setDashboardDatePreset('all')">All Time</button>
+                <button type="button" class="btn-secondary btn-sm btn-b2b-preset" data-preset="today" onclick="window.B2BApp.setDashboardDatePreset('today')">📅 Today</button>
+                <button type="button" class="btn-secondary btn-sm btn-b2b-preset" data-preset="yesterday" onclick="window.B2BApp.setDashboardDatePreset('yesterday')">Yesterday</button>
+                <button type="button" class="btn-secondary btn-sm btn-b2b-preset" data-preset="last7" onclick="window.B2BApp.setDashboardDatePreset('last7')">Last 7 Days</button>
+                <button type="button" class="btn-secondary btn-sm btn-b2b-preset" data-preset="thisMonth" onclick="window.B2BApp.setDashboardDatePreset('thisMonth')">This Month</button>
+                <button type="button" class="btn-secondary btn-sm btn-b2b-preset" data-preset="custom" onclick="window.B2BApp.setDashboardDatePreset('custom')">Custom Range</button>
+              </div>
+            </div>
+
+            <!-- Filter Inputs Grid -->
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; align-items: flex-end;">
+              <div>
+                <label style="font-size: 0.72rem; font-weight: 700; color: var(--text-muted); margin-bottom: 4px; display: block;">Search Keyword</label>
+                <input type="text" id="b2b-dash-search-input" class="form-control" placeholder="Search dealer, PI #, GSTIN..." oninput="window.B2BApp.handleDashboardFilterChange()">
+              </div>
+              <div>
+                <label style="font-size: 0.72rem; font-weight: 700; color: var(--text-muted); margin-bottom: 4px; display: block;">From Date</label>
+                <input type="date" id="b2b-dash-from-date" class="form-control" onchange="window.B2BApp.handleDashboardCustomDate()">
+              </div>
+              <div>
+                <label style="font-size: 0.72rem; font-weight: 700; color: var(--text-muted); margin-bottom: 4px; display: block;">To Date</label>
+                <input type="date" id="b2b-dash-to-date" class="form-control" onchange="window.B2BApp.handleDashboardCustomDate()">
+              </div>
+              <div>
+                <label style="font-size: 0.72rem; font-weight: 700; color: var(--text-muted); margin-bottom: 4px; display: block;">Record Type</label>
+                <select id="b2b-dash-type-filter" class="form-control" onchange="window.B2BApp.handleDashboardFilterChange()">
+                  <option value="all">📑 All Records (Quotes &amp; PIs)</option>
+                  <option value="pi" selected>Proforma Invoices Only</option>
+                  <option value="quotes">Quotations Only</option>
+                </select>
+              </div>
+              <div>
+                <button type="button" class="btn-secondary" onclick="window.B2BApp.resetDashboardFilters()" style="width: 100%; height: 38px; font-size: 0.82rem; font-weight: 600;">
+                  ↺ Reset
+                </button>
+              </div>
+            </div>
+
+            <!-- Filter Summary Bar -->
+            <div id="b2b-dash-filter-summary-bar" style="margin-top: 16px; padding: 10px 16px; background: rgba(0, 113, 227, 0.05); border: 1px solid rgba(0, 113, 227, 0.12); border-radius: 8px; display: flex; gap: 20px; flex-wrap: wrap; font-size: 0.82rem;">
+              <div>Records in Range: <strong id="b2b-dash-filtered-count" style="color: var(--primary);">0</strong></div>
+              <div>Taxable Base: <strong id="b2b-dash-filtered-taxable" style="color: #60a5fa;">₹0</strong></div>
+              <div>Total Value: <strong id="b2b-dash-filtered-total" style="color: #10b981;">₹0</strong></div>
+            </div>
+          </div>
+
+          <!-- Pending Approvals Manager Card -->
+          <div class="b2b-card manager-only" id="dash-pending-approvals-card" style="margin-bottom: 24px; border: 1px solid rgba(255, 149, 0, 0.25);">
+            <div class="b2b-section-header">
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <h2 style="color: #92400e;">⏳ Pending Edit Approvals</h2>
+                <span class="b2b-badge badge-warning" id="dash-pending-approvals-badge" style="font-size: 0.75rem; padding: 3px 8px;">0 Requests</span>
+              </div>
+              <button class="btn-secondary btn-sm" onclick="window.B2BApp.switchView('approvals')">Open Approvals Hub →</button>
+            </div>
+            <div class="table-responsive">
+              <table class="b2b-table">
+                <thead>
+                  <tr>
+                    <th>Doc #</th>
+                    <th>Type</th>
+                    <th>Dealer Name</th>
+                    <th>Requested By</th>
+                    <th>Reason</th>
+                    <th>Time</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="b2b-dash-pending-approvals-tbody">
+                  <tr><td colspan="7" class="text-center" style="color: #64748b; padding: 20px;">No pending edit approval requests.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Recent Proforma Invoices Table -->
+          <div class="b2b-card">
+            <div class="b2b-section-header">
+              <h2>Recent Proforma Invoices</h2>
+              <button class="btn-secondary btn-sm" onclick="window.B2BApp.switchView('pi-list')">View All PIs →</button>
+            </div>
+            <div class="table-responsive">
+              <table class="b2b-table">
+                <thead>
+                  <tr>
+                    <th>PI Number</th>
+                    <th>Dealer Name</th>
+                    <th>Date</th>
+                    <th>Total Value</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="b2b-dash-recent-pi-tbody">
+                  <!-- Populated by JS -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================================================================
+             VIEW 2: CREATE COMMERCIAL QUOTE / PI
+             =================================================================== -->
+        <section id="view-create-quote" class="b2b-view">
+
+          <!-- Company Logo & Bank Preset Switcher -->
+          <div class="b2b-card"
+            style="padding: 18px 22px; margin-bottom: 20px; background: linear-gradient(135deg, rgba(0, 113, 227, 0.05) 0%, rgba(255, 255, 255, 0.95) 100%); border: 1px solid rgba(0, 113, 227, 0.16);">
+            <div
+              style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
+
+              <!-- Brand / Logo Selector -->
+              <div>
+                <label
+                  style="font-size: 0.78rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-bottom: 6px; display: block; letter-spacing: 0.04em;">Company
+                  Letterhead &amp; Logo</label>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap; background: rgba(0,0,0,0.05); padding: 4px; border-radius: 10px; border: 1px solid rgba(0,0,0,0.04);">
+                  <button type="button" class="btn-secondary btn-sm btn-quote-brand active" data-quote-brand="kehansri"
+                    id="btn-quote-brand-kehansri">
+                    <span>☀️ KehanSri Technologies</span>
+                  </button>
+                  <button type="button" class="btn-secondary btn-sm btn-quote-brand" data-quote-brand="kenergy"
+                    id="btn-quote-brand-kenergy">
+                    <span>⚡ K Energy</span>
+                  </button>
+                  <button type="button" class="btn-secondary btn-sm btn-quote-brand" data-quote-brand="custom"
+                    id="btn-quote-brand-custom" style="display: none;">
+                    <span>🖼️ Custom Entity</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Bank Selection for this Quote/PI -->
+              <div style="flex-grow: 1; max-width: 440px;">
+                <label
+                  style="font-size: 0.78rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-bottom: 6px; display: block; letter-spacing: 0.04em;">Payment
+                  Bank Account (on PI)</label>
+                <select id="b2b-quote-select-bank" class="form-control" style="font-size: 0.84rem;">
+                  <option value="bank1">Bank 1: KehanSri Solar (ICICI Bank - 38205006367)</option>
+                  <option value="bank2" selected>Bank 2: K Energy Solutions (ICICI Bank Limited - 038205006367)</option>
+                </select>
+              </div>
+
+            </div>
+          </div>
+
+          <div class="b2b-card">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px;">
+              <h2 style="font-size: 1.15rem; font-weight: 700; color: var(--text-main);">1. Dealer &amp; Partner Details</h2>
+              <button type="button" class="btn-secondary btn-sm" onclick="window.B2BApp.switchView('dealers')">
+                <span>➕ Register New Dealer</span>
+              </button>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="b2b-select-dealer">Select Authorized Dealer / Partner *</label>
+                <select id="b2b-select-dealer" class="form-control">
+                  <option value="">-- Select Registered Dealer --</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="b2b-inp-gstin">Dealer GSTIN Number</label>
+                <input type="text" id="b2b-inp-gstin" class="form-control" placeholder="e.g. 36BBNPP4464J1Z2"
+                  value="36BBNPP4464J1Z2">
+                <span id="b2b-gstin-status" style="font-size: 0.74rem; color: #10b981; margin-top: 2px;">✔ Valid
+                  15-digit GSTIN format</span>
+              </div>
+            </div>
+
+            <div class="form-grid-3">
+              <div class="form-group">
+                <label for="b2b-select-dealer-state">Supply / Delivery State *</label>
+                <select id="b2b-select-dealer-state" class="form-control">
+                  <option value="Telangana" selected>Telangana (Intra-state: CGST 50% + SGST 50%)</option>
+                  <option value="Andhra Pradesh">Andhra Pradesh (Inter-state: IGST 100%)</option>
+                  <option value="Karnataka">Karnataka (Inter-state: IGST 100%)</option>
+                  <option value="Maharashtra">Maharashtra (Inter-state: IGST 100%)</option>
+                  <option value="Tamil Nadu">Tamil Nadu (Inter-state: IGST 100%)</option>
+                  <option value="Other">Other State (Inter-state: IGST 100%)</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="b2b-inp-dealer-phone">Contact Phone</label>
+                <input type="text" id="b2b-inp-dealer-phone" class="form-control" placeholder="Phone"
+                  value="6301496054">
+              </div>
+
+              <div class="form-group">
+                <label for="b2b-inp-dealer-email">Email Address</label>
+                <input type="email" id="b2b-inp-dealer-email" class="form-control" placeholder="dealer@email.com"
+                  value="suryodhaya.energy@gmail.com">
+              </div>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="b2b-inp-billing-addr">Billing Address</label>
+                <textarea id="b2b-inp-billing-addr"
+                  class="form-control">10-4-439, Subhash Nagar Road, Ravali Wooden Furniture, Subhash Nagar, Karimnagar, Karimnagar, Telangana, 505001</textarea>
+              </div>
+
+              <div class="form-group">
+                <label for="b2b-inp-shipping-addr">Shipping Address (Site Delivery)</label>
+                <textarea id="b2b-inp-shipping-addr"
+                  class="form-control">10-4-439, Subhash Nagar Road, Ravali Wooden Furniture, Subhash Nagar, Karimnagar, Karimnagar, Telangana, 505001</textarea>
+              </div>
+            </div>
+          </div>
+
+          <!-- Line Items Editor -->
+          <div class="b2b-card" style="padding: 20px;">
+            <div
+              style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 10px;">
+              <div>
+                <h2 style="font-size: 1.15rem; font-weight: 800; color: var(--text-main);">2. Commercial Equipment &amp; Line Items</h2>
+                <span style="font-size: 0.82rem; color: var(--text-muted);">Enter product details below. Full price with GST for
+                  single individual products and line totals calculate automatically in real time.</span>
+              </div>
+              <div style="display: flex; gap: 8px;">
+                <button type="button" id="b2b-btn-add-item" class="btn-primary btn-sm">
+                  <span>➕ Add Item Row</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Category Fast Filters -->
+            <div style="display: flex; gap: 6px; margin-bottom: 14px; overflow-x: auto; padding-bottom: 4px;">
+              <button type="button" class="btn-secondary btn-sm btn-cat-filter active" data-cat="all">All
+                Products</button>
+              <button type="button" class="btn-secondary btn-sm btn-cat-filter"
+                data-cat="Solar Kits / Packages">Packages / Kits</button>
+              <button type="button" class="btn-secondary btn-sm btn-cat-filter" data-cat="Solar Panels">Modules (5%
+                GST)</button>
+              <button type="button" class="btn-secondary btn-sm btn-cat-filter" data-cat="Inverters">Inverters (18%
+                GST)</button>
+              <button type="button" class="btn-secondary btn-sm btn-cat-filter" data-cat="Cables & Wiring">DC Cables
+                (18% GST)</button>
+              <button type="button" class="btn-secondary btn-sm btn-cat-filter"
+                data-cat="Mounting Structures">Structures (18% GST)</button>
+            </div>
+
+            <!-- Perfectly Aligned Table for Line Items (Apple Clean Specification) -->
+            <div class="table-responsive"
+              style="overflow-x: auto; border: 1px solid var(--border-color); border-radius: 12px; background: #ffffff; box-shadow: var(--shadow-xs);">
+              <table class="b2b-items-table"
+                style="width: 100%; min-width: 1240px; table-layout: fixed; border-collapse: collapse; text-align: left;">
+                <colgroup>
+                  <col style="width: 38px;">
+                  <col style="width: 300px;">
+                  <col style="width: 80px;">
+                  <col style="width: 130px;">
+                  <col style="width: 105px;">
+                  <col style="width: 175px;">
+                  <col style="width: 125px;">
+                  <col style="width: 110px;">
+                  <col style="width: 145px;">
+                  <col style="width: 44px;">
+                </colgroup>
+                <thead>
+                  <tr
+                    style="background: #f5f5f7; border-bottom: 2px solid rgba(0, 113, 227, 0.25); font-size: 0.74rem; color: #6e6e73; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;">
+                    <th style="padding: 12px 6px; text-align: center;">#</th>
+                    <th style="padding: 12px 10px; text-align: left;">Product &amp; Description</th>
+                    <th style="padding: 12px 8px; text-align: right;">Qty</th>
+                    <th style="padding: 12px 10px; text-align: right;">
+                      Base Price (₹)<br><span
+                        style="font-size: 0.68rem; font-weight: 500; color: #86868b; text-transform: none;">Excl.
+                        GST</span>
+                    </th>
+                    <th style="padding: 12px 8px; text-align: center;">GST %</th>
+                    <th
+                      style="padding: 12px 10px; text-align: right; background: rgba(52, 199, 89, 0.08); border-left: 1px solid rgba(52, 199, 89, 0.25); border-right: 1px solid rgba(52, 199, 89, 0.25);">
+                      <span style="color: #248a3d; font-weight: 800;">⭐ Single Unit Full Price</span><br>
+                      <span style="font-size: 0.68rem; font-weight: 600; color: #28a745; text-transform: none;">Incl.
+                        GST per item</span>
+                    </th>
+                    <th style="padding: 12px 10px; text-align: right;">
+                      Taxable (₹)<br><span
+                        style="font-size: 0.68rem; font-weight: 500; color: #86868b; text-transform: none;">Qty ×
+                        Base</span>
+                    </th>
+                    <th style="padding: 12px 10px; text-align: right;">GST Amt (₹)</th>
+                    <th style="padding: 12px 10px; text-align: right; color: var(--primary-blue);">
+                      Line Total (₹)<br><span
+                        style="font-size: 0.68rem; font-weight: 600; color: #0071e3; text-transform: none;">Incl. All
+                        GST</span>
+                    </th>
+                    <th style="padding: 12px 6px; text-align: center;"></th>
+                  </tr>
+                </thead>
+                <tbody id="b2b-line-items-container">
+                  <!-- Dynamically populated by JS rows -->
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Additional Terms & Freight -->
+            <div style="display: grid; grid-template-columns: 1fr 1.1fr; gap: 24px; margin-top: 20px;">
+              <div>
+                <div class="form-group">
+                  <label for="b2b-inp-payment-terms">Commercial Payment Terms</label>
+                  <select id="b2b-inp-payment-terms" class="form-control">
+                    <option value="100% Advance against PI" selected>100% Advance against Proforma Invoice</option>
+                    <option value="50% Advance, 50% Before Dispatch">50% Advance, 50% Before Dispatch</option>
+                    <option value="Net 15 Days Credit (Pre-approved Dealers)">Net 15 Days Credit (Pre-approved Dealers)
+                    </option>
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label for="b2b-inp-validity">Quote / PI Validity Date</label>
+                  <input type="text" id="b2b-inp-validity" class="form-control" value="17-Oct-26">
+                </div>
+
+                <div class="form-group">
+                  <label for="b2b-inp-freight">Freight / Transport Charges (₹)</label>
+                  <input type="number" id="b2b-inp-freight" class="form-control" value="0" min="0" step="100">
+                </div>
+              </div>
+
+              <!-- Summary Box -->
+              <div class="invoice-summary-box">
+                <div class="summary-row">
+                  <span>Gross Total (Taxable Value):</span>
+                  <strong id="b2b-sum-taxable">₹3,38,357.00</strong>
+                </div>
+
+                <div class="summary-row" id="row-sum-cgst">
+                  <span>CGST:</span>
+                  <strong id="b2b-sum-cgst">₹10,246.43</strong>
+                </div>
+
+                <div class="summary-row" id="row-sum-sgst">
+                  <span>SGST:</span>
+                  <strong id="b2b-sum-sgst">₹10,246.43</strong>
+                </div>
+
+                <div class="summary-row" id="row-sum-igst" style="display: none;">
+                  <span>IGST:</span>
+                  <strong id="b2b-sum-igst">₹0.00</strong>
+                </div>
+
+                <div class="summary-row">
+                  <span>Freight / Transport:</span>
+                  <strong id="b2b-sum-freight">₹0.00</strong>
+                </div>
+
+                <div class="summary-row total-row">
+                  <span>GRAND TOTAL:</span>
+                  <strong id="b2b-sum-grand-total" style="color: var(--primary-blue);">₹3,58,849.85</strong>
+                </div>
+
+                <div
+                  style="margin-top: 12px; font-size: 0.8rem; color: #b45309; background: rgba(255, 149, 0, 0.08); padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(255, 149, 0, 0.2);">
+                  <div style="font-weight: 700; margin-bottom: 2px;">Amount in Words:</div>
+                  <div id="b2b-sum-words">THREE LAKH THIRTY FOUR THOUSAND RUPEES ONLY</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Action Buttons: Clear separation of Draft Save vs Official PI Generation -->
+            <div
+              style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--border-color);">
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <button type="button" id="b2b-btn-reset-quote" class="btn-secondary btn-sm"
+                  title="Reset line items to default template">
+                  <span>🔄 Reset to Template</span>
+                </button>
+                <span style="font-size: 0.78rem; color: var(--text-muted);">Drafts are saved locally &amp; to cloud for easy review</span>
+              </div>
+
+              <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+                <button type="button" id="b2b-btn-save-quote" class="btn-secondary"
+                  title="Save draft quotation without issuing a Proforma Invoice">
+                  <span>💾 Save as Quotation Draft</span>
+                </button>
+                <button type="button" id="b2b-btn-generate-pi" class="btn-success"
+                  title="Generate official numbered PI and open A4 printable document">
+                  <span>📑 Generate Official Proforma Invoice (PI) →</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================================================================
+             VIEW 3: B2B QUOTATIONS LIST
+             =================================================================== -->
+        <section id="view-quotes-list" class="b2b-view">
+          <div class="b2b-card">
+            <div class="b2b-section-header">
+              <h2>Commercial Quotations Registry</h2>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                <input type="text" id="b2b-filter-quote-search" class="form-control"
+                  placeholder="Search by Dealer or Quote #..." style="font-size: 0.82rem; width: 200px;">
+                <button type="button" class="btn-success btn-sm" onclick="window.B2BApp.exportQuotesToExcel()" style="display: flex; align-items: center; gap: 5px; font-weight: 600;">
+                  <span>📊 Export Excel</span>
+                </button>
+                <button type="button" class="btn-secondary btn-sm" onclick="window.B2BApp.printQuotesList()" style="display: flex; align-items: center; gap: 5px; font-weight: 600;">
+                  <span>🖨️ Print</span>
+                </button>
+                <button class="btn-primary btn-sm" onclick="window.B2BApp.switchView('create-quote')">➕ New
+                  Quote</button>
+              </div>
+            </div>
+            <div class="table-responsive">
+              <table class="b2b-table">
+                <thead>
+                  <tr>
+                    <th>Quote #</th>
+                    <th>Dealer Name</th>
+                    <th>State</th>
+                    <th class="text-right">Taxable Value (₹)</th>
+                    <th class="text-right">Total Amount (₹)</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="b2b-quotes-table-tbody">
+                  <!-- Populated by JS -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================================================================
+             VIEW 4: PROFORMA INVOICES LIST
+             =================================================================== -->
+        <section id="view-pi-list" class="b2b-view">
+          <div class="b2b-card">
+            <div class="b2b-section-header">
+              <h2>Proforma Invoices (PI)</h2>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                <input type="text" id="b2b-filter-pi-search" class="form-control"
+                  placeholder="Search by PI # or Dealer..." style="font-size: 0.82rem; width: 200px;">
+                <button type="button" class="btn-success btn-sm" onclick="window.B2BApp.exportPIsToExcel()" style="display: flex; align-items: center; gap: 5px; font-weight: 600;">
+                  <span>📊 Export Excel</span>
+                </button>
+                <button type="button" class="btn-secondary btn-sm" onclick="window.B2BApp.printPIsList()" style="display: flex; align-items: center; gap: 5px; font-weight: 600;">
+                  <span>🖨️ Print</span>
+                </button>
+                <button class="btn-primary btn-sm" onclick="window.B2BApp.switchView('create-quote')">➕ Generate
+                  PI</button>
+              </div>
+            </div>
+            <div class="table-responsive">
+              <table class="b2b-table">
+                <thead>
+                  <tr>
+                    <th>PI Number</th>
+                    <th>Dealer Name</th>
+                    <th>GSTIN</th>
+                    <th>Date</th>
+                    <th class="text-right">Grand Total (₹)</th>
+                    <th>Business Status</th>
+                    <th>Edit Access</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="b2b-pi-table-tbody">
+                  <!-- Populated by JS -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================================================================
+             VIEW: APPROVALS & CHANGE REQUESTS
+             =================================================================== -->
+        <section id="view-approvals" class="b2b-view">
+          <div class="b2b-card" style="margin-bottom: 20px; background: linear-gradient(135deg, rgba(255, 149, 0, 0.06) 0%, rgba(255, 255, 255, 0.95) 100%); border: 1px solid rgba(255, 149, 0, 0.2);">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
+              <div>
+                <h2 style="font-size: 1.25rem; font-weight: 700; color: var(--text-main); display: flex; align-items: center; gap: 8px;">
+                  <span>🛡️</span>
+                  <span>Approvals &amp; Permission Requests</span>
+                </h2>
+                <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 4px;">
+                  Review and approve edit permissions for locked Proforma Invoices and Commercial Quotations requested by sales executives.
+                </p>
+              </div>
+              <div style="display: flex; gap: 8px;">
+                <button type="button" class="btn-secondary btn-sm" onclick="window.B2BApp.loadApprovalsView()" style="display: flex; align-items: center; gap: 6px;">
+                  <span>↻ Refresh Requests</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Filter & Search Controls -->
+          <div class="b2b-card" style="padding: 16px 20px; margin-bottom: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+              <div style="display: flex; gap: 8px;" id="b2b-approvals-tabs">
+                <button type="button" class="btn-secondary btn-sm active" data-filter="all" onclick="window.B2BApp.filterApprovals('all', this)">
+                  <span>All Requests (<span id="approvals-count-all">0</span>)</span>
+                </button>
+                <button type="button" class="btn-secondary btn-sm" data-filter="proforma" onclick="window.B2BApp.filterApprovals('proforma', this)">
+                  <span>📑 Proforma Invoices (<span id="approvals-count-pi">0</span>)</span>
+                </button>
+                <button type="button" class="btn-secondary btn-sm" data-filter="quote" onclick="window.B2BApp.filterApprovals('quote', this)">
+                  <span>📝 Quotations (<span id="approvals-count-quotes">0</span>)</span>
+                </button>
+              </div>
+              <div style="display: flex; gap: 10px; align-items: center;">
+                <input type="text" id="inp-approvals-search" class="form-control" placeholder="Search by Doc #, Dealer or Executive..." style="font-size: 0.82rem; width: 280px;" oninput="window.B2BApp.handleApprovalsSearch(this.value)">
+              </div>
+            </div>
+          </div>
+
+          <!-- Approvals Table Card -->
+          <div class="b2b-card">
+            <div class="table-responsive">
+              <table class="b2b-table">
+                <thead>
+                  <tr>
+                    <th>Document</th>
+                    <th>Type</th>
+                    <th>Dealer Name</th>
+                    <th>Requested By</th>
+                    <th>Reason / Change Details</th>
+                    <th>Requested At</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="b2b-approvals-tbody">
+                  <tr><td colspan="8" class="text-center" style="color: #64748b; padding: 30px;">Loading approval requests...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================================================================
+             VIEW 5: DEALER DIRECTORY
+             =================================================================== -->
+        <section id="view-dealers" class="b2b-view">
+          <div style="display: grid; grid-template-columns: 2fr 1.2fr; gap: 24px;">
+            <div>
+              <div class="b2b-section-header">
+                <h2>Authorized Dealers &amp; Partners</h2>
+                <input type="text" id="b2b-filter-dealers-search" class="form-control" placeholder="Search dealers..."
+                  style="font-size: 0.82rem; width: 180px;">
+              </div>
+              <div id="b2b-dealers-cards-container">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+
+            <!-- Add / Edit Dealer Form -->
+            <div>
+              <div class="b2b-card">
+                <h3 id="dealer-form-title"
+                  style="font-size: 1.05rem; font-weight: 700; color: #fff; margin-bottom: 14px;">Register New Dealer
+                </h3>
+                <form id="form-add-dealer">
+                  <input type="hidden" id="edit-dealer-id" value="">
+                  <div class="form-group">
+                    <label for="new-dealer-name">Company / Business Name *</label>
+                    <input type="text" id="new-dealer-name" class="form-control"
+                      placeholder="e.g. Suryodhaya Enterprise" required>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="new-dealer-contact">Contact Person</label>
+                    <input type="text" id="new-dealer-contact" class="form-control" placeholder="e.g. Mr. Ramesh Reddy">
+                  </div>
+
+                  <div class="form-group">
+                    <label for="new-dealer-gstin">GSTIN Number</label>
+                    <input type="text" id="new-dealer-gstin" class="form-control" placeholder="e.g. 36BBNPP4464J1Z2">
+                  </div>
+
+                  <div class="form-group">
+                    <label for="new-dealer-phone">Contact Phone</label>
+                    <input type="text" id="new-dealer-phone" class="form-control" placeholder="+91 9876543210">
+                  </div>
+
+                  <div class="form-group">
+                    <label for="new-dealer-email">Email Address</label>
+                    <input type="email" id="new-dealer-email" class="form-control" placeholder="dealer@email.com">
+                  </div>
+
+                  <div class="form-group">
+                    <label for="new-dealer-state">State</label>
+                    <select id="new-dealer-state" class="form-control">
+                      <option value="Telangana" selected>Telangana</option>
+                      <option value="Andhra Pradesh">Andhra Pradesh</option>
+                      <option value="Karnataka">Karnataka</option>
+                      <option value="Maharashtra">Maharashtra</option>
+                      <option value="Other">Other State</option>
+                    </select>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="new-dealer-tier">Partner Tier</label>
+                    <select id="new-dealer-tier" class="form-control">
+                      <option value="Tier 1 / Authorized" selected>Tier 1 / Authorized Distributor</option>
+                      <option value="Tier 2 / Commercial">Tier 2 / Commercial Dealer</option>
+                      <option value="Tier 3 / EPC Contractor">Tier 3 / EPC Contractor</option>
+                    </select>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="new-dealer-addr">Full Registered Address</label>
+                    <textarea id="new-dealer-addr" class="form-control"
+                      placeholder="Shop/Office number, Road, Area, City, Pincode"></textarea>
+                  </div>
+
+                  <div style="display: flex; gap: 8px;">
+                    <button type="submit" id="btn-save-dealer-submit" class="btn-primary"
+                      style="flex-grow: 1; justify-content: center; margin-top: 10px;">
+                      <span>Save Dealer Partner</span>
+                    </button>
+                    <button type="button" id="btn-cancel-dealer-edit" class="btn-secondary"
+                      style="display: none; margin-top: 10px;">
+                      <span>Cancel</span>
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================================================================
+             VIEW 6: PRODUCTS CATALOG & CODE-WISE BULK UPLOADER
+             =================================================================== -->
+        <section id="view-products" class="b2b-view">
+          <div class="b2b-card" style="margin-bottom: 20px;">
+            <div
+              style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+              <div>
+                <h2 style="font-size: 1.2rem; font-weight: 700; color: #fff;">Commercial Product Catalog (Code-Wise)
+                </h2>
+                <p style="font-size: 0.84rem; color: #94a3b8;">Manage solar equipment by unique Product Code / SKU with
+                  standard commercial prices and GST rates.</p>
+              </div>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <button type="button" id="btn-open-bulk-upload" class="btn-primary btn-sm">
+                  <span>📁 Bulk Upload Catalog (CSV)</span>
+                </button>
+                <button type="button" id="btn-download-csv-sample" class="btn-secondary btn-sm">
+                  <span>📥 Download Sample CSV</span>
+                </button>
+                <button type="button" id="btn-open-add-product" class="btn-secondary btn-sm">
+                  <span>➕ Add Product</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Search Bar -->
+            <div style="margin-top: 14px;">
+              <input type="text" id="b2b-filter-prod-search" class="form-control"
+                placeholder="Search by Product Code / SKU (e.g. ADANI, POLYCAB, WAAR, GROW)..." style="width: 100%;">
+            </div>
+          </div>
+
+          <!-- Product Cards Grid -->
+          <div id="b2b-products-grid-container"
+            style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px;">
+            <!-- Populated by JS -->
+          </div>
+        </section>
+
+        <!-- ===================================================================
+             VIEW 7: ADMIN CONSOLE (DUAL BANKS & LOGO MANAGEMENT)
+             =================================================================== -->
+        <section id="view-admin-console" class="b2b-view">
+
+          <!-- Master Logo / Brand Switcher Card -->
+          <div class="b2b-card" style="border-left: 4px solid #3b82f6;">
+            <div class="b2b-section-header">
+              <div>
+                <h2>Company Brand &amp; Template Logo Manager</h2>
+                <p style="font-size: 0.84rem; color: #94a3b8;">Choose or upload your company letterhead logo. This
+                  immediately updates across B2B quotes, proposals, and official Proforma Invoices.</p>
+              </div>
+              <div id="admin-logo-active-badge" class="badge-status badge-confirmed"
+                style="background: rgba(59, 130, 246, 0.2); color: #93c5fd; font-size: 0.82rem; padding: 6px 14px;">
+                Active: ⚡ K Energy Solutions
+              </div>
+            </div>
+
+            <!-- Brand Selection Cards -->
+            <div
+              style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-top: 14px;">
+
+              <!-- 1. KehanSri Technologies Option -->
+              <div class="brand-option-card active" id="admin-card-brand-kehansri"
+                onclick="window.B2BApp.setCompanyBrand('kehansri')"
+                style="cursor: pointer; padding: 18px; border-radius: 14px; background: rgba(255, 255, 255, 0.98); border: 2px solid #0071e3; display: flex; align-items: center; gap: 16px; transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1); box-shadow: 0 4px 16px rgba(0, 113, 227, 0.12);">
+                <div
+                  style="width: 58px; height: 58px; background: #fff; border-radius: 12px; display: flex; align-items: center; justify-content: center; padding: 4px; flex-shrink: 0; box-shadow: 0 2px 8px rgba(0,0,0,0.06); border: 1px solid rgba(0,0,0,0.06);">
+                  <img src="../assets/kehansri-solar-logo.png" alt="KehanSri Technologies"
+                    style="max-height: 48px; max-width: 48px; object-fit: contain;"
+                    onerror="this.src='/assets/kehansri-solar-logo.png'">
+                </div>
+                <div>
+                  <h4 style="font-size: 1.05rem; font-weight: 800; color: var(--text-main);">☀️ KehanSri Technologies</h4>
+                  <div style="font-size: 0.8rem; color: #248a3d; font-weight: 600;">GST: 36AAFCK9821K1Z4 | Gachibowli, Hyderabad</div>
+                  <div style="font-size: 0.74rem; color: var(--text-muted); margin-top: 2px;">KehanSri Technologies and Services Private Limited</div>
+                </div>
+              </div>
+
+              <!-- 2. K Energy Option -->
+              <div class="brand-option-card" id="admin-card-brand-kenergy"
+                onclick="window.B2BApp.setCompanyBrand('kenergy')"
+                style="cursor: pointer; padding: 18px; border-radius: 14px; background: rgba(255, 255, 255, 0.9); border: 1px solid var(--border-color); display: flex; align-items: center; gap: 16px; transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1); box-shadow: var(--shadow-sm);">
+                <div
+                  style="width: 58px; height: 58px; background: #fff; border-radius: 12px; display: flex; align-items: center; justify-content: center; padding: 4px; flex-shrink: 0; box-shadow: 0 2px 8px rgba(0,0,0,0.06); border: 1px solid rgba(0,0,0,0.06);">
+                  <img src="../assets/k-energy-solutions.png" alt="K Energy"
+                    style="max-height: 48px; max-width: 48px; object-fit: contain;"
+                    onerror="this.src='/assets/k-energy-solutions.png'">
+                </div>
+                <div>
+                  <h4 style="font-size: 1.05rem; font-weight: 800; color: var(--text-main);">⚡ K Energy</h4>
+                  <div style="font-size: 0.8rem; color: #d97706; font-weight: 600;">GST: 36AAMCK6275A1ZG | Banjara Hills, Hyderabad</div>
+                  <div style="font-size: 0.74rem; color: var(--text-muted); margin-top: 2px;">KehanSri Energy (OPC) Private Limited commercial entity</div>
+                </div>
+              </div>
+
+              <!-- 3. Custom Company Logo Option -->
+              <div class="brand-option-card" id="admin-card-brand-custom"
+                onclick="window.B2BApp.setCompanyBrand('custom')"
+                style="cursor: pointer; padding: 18px; border-radius: 14px; background: rgba(255, 255, 255, 0.9); border: 1px solid var(--border-color); display: flex; align-items: center; gap: 16px; transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1); box-shadow: var(--shadow-sm);">
+                <div id="admin-custom-logo-thumb-wrapper"
+                  style="width: 58px; height: 58px; background: #fff; border-radius: 12px; display: flex; align-items: center; justify-content: center; padding: 4px; flex-shrink: 0; box-shadow: 0 2px 8px rgba(0,0,0,0.06); border: 1px solid rgba(0,0,0,0.06);">
+                  <img id="admin-custom-logo-thumb" src="../assets/kehansri-solar-logo.png" alt="Custom Logo"
+                    style="max-height: 48px; max-width: 48px; object-fit: contain;">
+                </div>
+                <div>
+                  <h4 style="font-size: 1.05rem; font-weight: 800; color: var(--text-main);">🖼️ Custom Entity Logo</h4>
+                  <div style="font-size: 0.8rem; color: var(--accent-purple); font-weight: 600;">Upload Device Logo / Image</div>
+                  <div style="font-size: 0.74rem; color: var(--text-muted); margin-top: 2px;">Use any custom logo PNG, JPG or SVG in template</div>
+                </div>
+              </div>
+
+            </div>
+
+            <!-- Custom Logo Upload & Change Panel -->
+            <div
+              style="margin-top: 18px; background: rgba(0, 0, 0, 0.02); border: 1px dashed rgba(0, 0, 0, 0.15); border-radius: 14px; padding: 20px;">
+              <div
+                style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
+                <div style="display: flex; align-items: center; gap: 16px;">
+                  <div id="admin-logo-large-preview"
+                    style="width: 90px; height: 75px; background: #fff; border-radius: 10px; display: flex; align-items: center; justify-content: center; padding: 6px; box-shadow: var(--shadow-sm); border: 1px solid rgba(0,0,0,0.06);">
+                    <img id="img-admin-logo-preview" src="../assets/kehansri-solar-logo.png" alt="Preview Logo"
+                      style="max-height: 100%; max-width: 100%; object-fit: contain;">
+                  </div>
+                  <div>
+                    <h4 style="font-size: 0.95rem; font-weight: 700; color: var(--text-main); margin-bottom: 4px;">Upload or Change
+                      Template Logo</h4>
+                    <p style="font-size: 0.78rem; color: var(--text-muted); margin: 0;">Supports high-resolution PNG, JPG, WebP,
+                      or SVG vector. Max recommended height: 120px.</p>
+                  </div>
+                </div>
+
+                <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+                  <input type="file" id="adm-custom-logo-file" accept="image/*" style="display: none;">
+                  <button type="button" id="btn-adm-choose-logo" class="btn-primary btn-sm"
+                    style="display: flex; align-items: center; gap: 6px;"
+                    onclick="document.getElementById('adm-custom-logo-file').click();">
+                    <span>📁 Choose Logo File from Device</span>
+                  </button>
+                  <button type="button" id="btn-adm-reset-logo" class="btn-secondary btn-sm"
+                    title="Reset to standard default KehanSri logo">
+                    <span>🔄 Reset to Default</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Optional URL Input -->
+              <div style="margin-top: 14px; display: flex; gap: 10px; align-items: center;">
+                <div style="flex-grow: 1;">
+                  <input type="text" id="adm-custom-logo-url" class="form-control"
+                    placeholder="Or paste external image URL (e.g. https://.../logo.png)" style="font-size: 0.82rem;">
+                </div>
+                <button type="button" id="btn-adm-apply-logo-url" class="btn-secondary btn-sm"
+                  style="white-space: nowrap;">
+                  <span>Apply URL</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Authorized Company Signature & Digital Stamp Manager Panel -->
+            <div
+              style="margin-top: 18px; background: rgba(0, 0, 0, 0.02); border: 1px dashed rgba(0, 0, 0, 0.15); border-radius: 14px; padding: 20px;">
+              <div
+                style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
+                <div style="display: flex; align-items: center; gap: 16px;">
+                  <div id="admin-sig-large-preview"
+                    style="width: 140px; height: 65px; background: #fff; border-radius: 10px; display: flex; align-items: center; justify-content: center; padding: 6px; box-shadow: var(--shadow-sm); border: 1px solid rgba(0,0,0,0.06); overflow: hidden;">
+                    <img id="img-admin-sig-preview" src="" alt="Authorised Signature"
+                      style="max-height: 100%; max-width: 100%; object-fit: contain; display: none;">
+                    <span id="txt-admin-sig-placeholder" style="font-size: 0.75rem; color: #64748b; font-weight: 600; text-align: center;">Official Stamp (Default)</span>
+                  </div>
+                  <div>
+                    <h4 style="font-size: 0.95rem; font-weight: 700; color: var(--text-main); margin-bottom: 4px;">Company Authorized Signature &amp; Stamp</h4>
+                    <p style="font-size: 0.78rem; color: var(--text-muted); margin: 0;">Upload an official signature file (transparent PNG recommended) or draw live. Automatically syncs to all Proforma Invoices &amp; PDF templates.</p>
+                  </div>
+                </div>
+
+                <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+                  <input type="file" id="adm-custom-sig-file" accept="image/*" style="display: none;">
+                  <button type="button" id="btn-adm-choose-sig" class="btn-primary btn-sm"
+                    style="display: flex; align-items: center; gap: 6px;"
+                    onclick="document.getElementById('adm-custom-sig-file').click();">
+                    <span>📁 Upload Signature File</span>
+                  </button>
+                  <button type="button" id="btn-adm-draw-sig" class="btn-secondary btn-sm"
+                    style="display: flex; align-items: center; gap: 6px;"
+                    onclick="if(window.B2BApp &amp;&amp; window.B2BApp.openSignatureModal) window.B2BApp.openSignatureModal('admin');">
+                    <span>🖊️ Draw on Pad</span>
+                  </button>
+                  <button type="button" id="btn-adm-reset-sig" class="btn-secondary btn-sm"
+                    title="Reset to official vector signature stamp">
+                    <span>🔄 Reset to Stamp</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <form id="form-admin-dual-banks">
+            <!-- Dual Company Legal & Tax Profiles Card -->
+            <div class="b2b-card" style="border-left: 4px solid var(--accent-amber);">
+              <div class="b2b-section-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
+                <div>
+                  <h2>Dual Company Entities &amp; Tax Profiles</h2>
+                  <p style="font-size: 0.84rem; color: var(--text-muted);">
+                    Configure independent Legal Names, GSTIN numbers, Registered Addresses, and Contact details for <strong>KehanSri Technologies</strong> and <strong>K Energy</strong>. Switching brands on invoices automatically updates all letterhead fields.
+                  </p>
+                </div>
+              </div>
+
+              <!-- Two Company Columns Grid -->
+              <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 20px; margin-top: 14px;">
+
+                <!-- Company 1: KehanSri Technologies Profile Card -->
+                <div class="company-entity-profile-card" id="card-entity-kehansri" style="background: rgba(255, 255, 255, 0.92); border: 1px solid var(--border-color); border-radius: 14px; padding: 22px; position: relative; box-shadow: var(--shadow-xs);">
+                  <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px;">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                      <span style="font-size: 1.3rem;">☀️</span>
+                      <h3 style="font-size: 1.05rem; font-weight: 800; color: var(--text-main); margin: 0;">Company 1: KehanSri Technologies</h3>
+                    </div>
+                    <span class="badge-status" style="background: var(--primary-light); color: var(--primary-blue); font-size: 0.72rem; padding: 3px 8px;">Solar / Rooftop EPC</span>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="comp-kehansri-name" style="font-size: 0.8rem; font-weight: 700; color: var(--text-muted);">Display Name (Template Banner)</label>
+                    <input type="text" id="comp-kehansri-name" class="form-control" value="KehanSri Technologies" placeholder="e.g. KehanSri Technologies" required>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="comp-kehansri-legal" style="font-size: 0.8rem; font-weight: 700; color: var(--text-muted);">Legal Entity Name (Signatory &amp; Terms)</label>
+                    <input type="text" id="comp-kehansri-legal" class="form-control" value="KehanSri Technologies and Services Private Limited" placeholder="Full Legal Entity Name" required>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="comp-kehansri-gstin" style="font-size: 0.8rem; font-weight: 700; color: var(--text-muted);">GSTIN / Tax ID</label>
+                    <input type="text" id="comp-kehansri-gstin" class="form-control" value="36AAFCK9821K1Z4" placeholder="15-digit GSTIN" maxlength="15" style="font-family: monospace; font-weight: 700; color: var(--primary-blue);" required>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="comp-kehansri-address" style="font-size: 0.8rem; font-weight: 700; color: var(--text-muted);">Registered Office Address</label>
+                    <textarea id="comp-kehansri-address" class="form-control" rows="2" placeholder="Full Registered Address">Street- 19, Sri Shyam Nagar, Telecom Nagar, Gachibowli, Hyderabad, Telangana: 500081</textarea>
+                  </div>
+
+                  <div class="form-row" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                    <div class="form-group">
+                      <label for="comp-kehansri-city" style="font-size: 0.8rem; font-weight: 700; color: var(--text-muted);">City / State (Banner Strip)</label>
+                      <input type="text" id="comp-kehansri-city" class="form-control" value="Hyderabad, Telangana" placeholder="e.g. Hyderabad, Telangana">
+                    </div>
+                    <div class="form-group">
+                      <label for="comp-kehansri-bank" style="font-size: 0.8rem; font-weight: 700; color: var(--text-muted);">Default Bank Account</label>
+                      <select id="comp-kehansri-bank" class="form-control select-comp-bank">
+                        <option value="bank_1" selected>Bank 1: KehanSri Solar (Primary)</option>
+                        <option value="bank_2">Bank 2: K Energy Solutions</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="form-row" style="display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 10px;">
+                    <div class="form-group">
+                      <label for="comp-kehansri-email" style="font-size: 0.8rem; font-weight: 700; color: var(--text-muted);">Official Email</label>
+                      <input type="email" id="comp-kehansri-email" class="form-control" value="sales@kehansrisolar.com" placeholder="email@kehansri.com">
+                    </div>
+                    <div class="form-group">
+                      <label for="comp-kehansri-phone" style="font-size: 0.8rem; font-weight: 700; color: var(--text-muted);">Contact Phone</label>
+                      <input type="tel" id="comp-kehansri-phone" class="form-control" value="+91 9493858086" placeholder="+91 ...">
+                    </div>
+                    <div class="form-group">
+                      <label for="comp-kehansri-sales" style="font-size: 0.8rem; font-weight: 700; color: var(--text-muted);">Sales Contact</label>
+                      <input type="tel" id="comp-kehansri-sales" class="form-control" value="9247561969" placeholder="9247561969">
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Company 2: K Energy Profile Card -->
+                <div class="company-entity-profile-card" id="card-entity-kenergy" style="background: rgba(255, 255, 255, 0.92); border: 1px solid var(--border-color); border-radius: 14px; padding: 22px; position: relative; box-shadow: var(--shadow-xs);">
+                  <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px;">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                      <span style="font-size: 1.3rem;">⚡</span>
+                      <h3 style="font-size: 1.05rem; font-weight: 800; color: var(--text-main); margin: 0;">Company 2: K Energy</h3>
+                    </div>
+                    <span class="badge-status" style="background: var(--accent-amber-light); color: #d97706; font-size: 0.72rem; padding: 3px 8px;">Commercial &amp; B2B Entity</span>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="comp-kenergy-name" style="font-size: 0.8rem; font-weight: 700; color: var(--text-muted);">Display Name (Template Banner)</label>
+                    <input type="text" id="comp-kenergy-name" class="form-control" value="KehanSri Energy (OPC) Private Limited" placeholder="e.g. KehanSri Energy (OPC) Private Limited" required>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="comp-kenergy-legal" style="font-size: 0.8rem; font-weight: 700; color: var(--text-muted);">Legal Entity Name (Signatory &amp; Terms)</label>
+                    <input type="text" id="comp-kenergy-legal" class="form-control" value="KehanSri Energy (OPC) Private Limited" placeholder="Full Legal Entity Name" required>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="comp-kenergy-gstin" style="font-size: 0.8rem; font-weight: 700; color: var(--text-muted);">GSTIN / Tax ID</label>
+                    <input type="text" id="comp-kenergy-gstin" class="form-control" value="36AAMCK6275A1ZG" placeholder="15-digit GSTIN" maxlength="15" style="font-family: monospace; font-weight: 700; color: #d97706;" required>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="comp-kenergy-address" style="font-size: 0.8rem; font-weight: 700; color: var(--text-muted);">Registered Office Address</label>
+                    <textarea id="comp-kenergy-address" class="form-control" rows="2" placeholder="Full Registered Address">Banjara Hills, Road No 12, Hyderabad, Telangana: 500034</textarea>
+                  </div>
+
+                  <div class="form-row" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                    <div class="form-group">
+                      <label for="comp-kenergy-city" style="font-size: 0.8rem; font-weight: 700; color: var(--text-muted);">City / State (Banner Strip)</label>
+                      <input type="text" id="comp-kenergy-city" class="form-control" value="Hyderabad, Telangana" placeholder="e.g. Hyderabad, Telangana">
+                    </div>
+                    <div class="form-group">
+                      <label for="comp-kenergy-bank" style="font-size: 0.8rem; font-weight: 700; color: var(--text-muted);">Default Bank Account</label>
+                      <select id="comp-kenergy-bank" class="form-control select-comp-bank">
+                        <option value="bank_1">Bank 1: KehanSri Solar</option>
+                        <option value="bank_2" selected>Bank 2: K Energy Solutions</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="form-row" style="display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 10px;">
+                    <div class="form-group">
+                      <label for="comp-kenergy-email" style="font-size: 0.8rem; font-weight: 700; color: var(--text-muted);">Official Email</label>
+                      <input type="email" id="comp-kenergy-email" class="form-control" value="Kenergysales02@gmail.com" placeholder="email@kenergy.com">
+                    </div>
+                    <div class="form-group">
+                      <label for="comp-kenergy-phone" style="font-size: 0.8rem; font-weight: 700; color: var(--text-muted);">Contact Phone</label>
+                      <input type="tel" id="comp-kenergy-phone" class="form-control" value="+91-9515914141" placeholder="+91 ...">
+                    </div>
+                    <div class="form-group">
+                      <label for="comp-kenergy-sales" style="font-size: 0.8rem; font-weight: 700; color: var(--text-muted);">Sales Contact</label>
+                      <input type="tel" id="comp-kenergy-sales" class="form-control" value="9247561969" placeholder="9247561969">
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+            </div>
+
+            <!-- Dynamic Bank Accounts Manager Card -->
+            <div class="b2b-card" style="border-left: 4px solid var(--accent-green);">
+              <div class="b2b-section-header"
+                style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
+                <div>
+                  <h2>Company Bank Accounts Manager</h2>
+                  <p style="font-size: 0.84rem; color: #94a3b8;">Add new bank accounts, edit account numbers, IFSC codes,
+                    and beneficiary names. All accounts dynamically sync to quotation builders, proforma invoices, and
+                    payment templates.</p>
+                </div>
+                <button type="button" id="btn-admin-add-bank" class="btn-success"
+                  style="display: flex; align-items: center; gap: 8px; padding: 10px 20px; font-weight: 700; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);">
+                  <span style="font-size: 1.15rem;">➕</span>
+                  <span>Add New Bank Account</span>
+                </button>
+              </div>
+
+              <!-- Dynamic Bank Accounts Grid Container -->
+              <div id="admin-bank-accounts-container"
+                style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; margin-top: 10px;">
+                <!-- Dynamically rendered by window.B2BApp.renderAdminBankAccounts() -->
+              </div>
+
+              <!-- Action Bar -->
+              <div
+                style="margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
+                <button type="button" id="btn-admin-add-bank-bottom" class="btn-secondary btn-sm"
+                  style="display: flex; align-items: center; gap: 6px;">
+                  <span>➕ Add Another Bank Account</span>
+                </button>
+
+                <div style="display: flex; gap: 10px; align-items: center;">
+                  <button type="submit" id="btn-save-admin-banks" class="btn-primary"
+                    style="padding: 12px 28px; font-weight: 800; font-size: 0.95rem; box-shadow: 0 4px 14px rgba(37, 99, 235, 0.4);">
+                    <span>💾 Save Company Profiles, GSTINs &amp; Bank Accounts</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </form>
+
+        </section>
+
+        <!-- ===================================================================
+             VIEW 8: TEAM & PERMISSIONS (MANAGEMENT VIEW)
+             =================================================================== -->
+        <!-- ===================================================================
+             VIEW 8: TEAM & USER MANAGEMENT CONSOLE (ADMIN HAS FULL RIGHTS)
+             =================================================================== -->
+        <section id="view-team" class="b2b-view">
+          <!-- Team Header & Action Row -->
+          <div class="b2b-card"
+            style="margin-bottom: 20px; padding: 22px 24px; background: linear-gradient(135deg, rgba(0, 113, 227, 0.06) 0%, rgba(255, 255, 255, 0.98) 100%); border: 1px solid rgba(0, 113, 227, 0.18);">
+            <div
+              style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
+              <div>
+                <div
+                  style="display: inline-flex; align-items: center; gap: 6px; background: rgba(0, 113, 227, 0.08); padding: 3px 10px; border-radius: 12px; font-size: 0.72rem; font-weight: 700; color: #0071e3; margin-bottom: 6px;">
+                  <span>👥 ACCESS &amp; USER CREDENTIALS</span>
+                </div>
+                <h2 style="font-size: 1.35rem; font-weight: 700; color: var(--text-main); letter-spacing: -0.02em;">Team &amp; User
+                  Accounts Console</h2>
+                <p style="font-size: 0.84rem; color: var(--text-muted); margin-top: 2px;">
+                  Administrators have full rights to create new users, edit role permissions, reset passwords, and
+                  delete accounts.
+                </p>
+              </div>
+
+              <div style="display: flex; gap: 10px; align-items: center;">
+                <button type="button" class="btn-primary btn-sm admin-only" id="b2b-btn-toggle-add-user"
+                  style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; font-weight: 600;">
+                  <span>➕ Add New User</span>
+                </button>
+                <button type="button" class="btn-secondary btn-sm" id="b2b-btn-refresh-users"
+                  style="display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px;">
+                  <span>🔄 Refresh Users</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Add New User Card (Collapsible for Admin) -->
+          <div class="b2b-card admin-only" id="b2b-add-user-card"
+            style="margin-bottom: 24px; border: 1px solid rgba(52, 199, 89, 0.3); background: rgba(52, 199, 89, 0.04); display: none;">
+            <div
+              style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid rgba(52, 199, 89, 0.18);">
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 1.25rem;">➕</span>
+                <h3 style="font-size: 1.05rem; font-weight: 700; color: var(--text-main);">Create New User Account</h3>
+              </div>
+              <button type="button" class="btn-secondary btn-sm" id="b2b-btn-close-add-user"
+                style="padding: 2px 8px; font-size: 0.78rem;">✕ Close</button>
+            </div>
+
+            <form id="b2b-form-create-user">
+              <div
+                style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 14px;">
+                <div class="form-group" style="margin-bottom: 0;">
+                  <label for="new-b2b-user-username">Username *</label>
+                  <input type="text" id="new-b2b-user-username" class="form-control" placeholder="e.g. kiran_b2b"
+                    required autocomplete="off">
+                </div>
+
+                <div class="form-group" style="margin-bottom: 0;">
+                  <label for="new-b2b-user-fullname">Full Display Name *</label>
+                  <input type="text" id="new-b2b-user-fullname" class="form-control" placeholder="e.g. Kiran Kumar"
+                    required>
+                </div>
+
+                <div class="form-group" style="margin-bottom: 0;">
+                  <label for="new-b2b-user-role">Account Role &amp; Access *</label>
+                  <select id="new-b2b-user-role" class="form-control" style="font-weight: 600;">
+                    <option value="b2b_executive" selected>💼 B2B Commercial Executive (B2B Portal)</option>
+                    <option value="b2b_manager">🏢 B2B Manager (B2B Portal)</option>
+                    <option value="sales">☀️ B2C Sales Representative (B2C Residential Portal)</option>
+                    <option value="admin">👑 Full Administrator (Dual Portal Access)</option>
+                  </select>
+                </div>
+
+                <div class="form-group" style="margin-bottom: 0;">
+                  <label for="new-b2b-user-password">Initial Password *</label>
+                  <input type="password" id="new-b2b-user-password" class="form-control"
+                    placeholder="Minimum 4 characters" required autocomplete="new-password">
+                </div>
+
+                <div class="form-group" style="margin-bottom: 0;">
+                  <label for="new-b2b-user-phone">Phone Number (Optional)</label>
+                  <input type="tel" id="new-b2b-user-phone" class="form-control" placeholder="e.g. +91 9876543210">
+                </div>
+
+                <div class="form-group" style="margin-bottom: 0;">
+                  <label for="new-b2b-user-email">Work Email (Optional)</label>
+                  <input type="email" id="new-b2b-user-email" class="form-control"
+                    placeholder="e.g. kiran@kehansrisolar.com">
+                </div>
+              </div>
+
+              <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px;">
+                <button type="submit" id="b2b-btn-submit-create-user" class="btn-success"
+                  style="padding: 9px 20px; font-weight: 600;">
+                  <span>➕ Create Account &amp; Grant Access</span>
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Existing Accounts List Card -->
+          <div class="b2b-card" style="margin-bottom: 24px;">
+            <div
+              style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 10px;">
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <h3 style="font-size: 1.05rem; font-weight: 700; color: var(--text-main);">Existing Team Accounts &amp; Credentials
+                </h3>
+                <span id="b2b-team-users-count" class="badge-status badge-confirmed" style="font-size: 0.72rem;">Loading
+                  users...</span>
+              </div>
+
+              <div style="width: 260px;">
+                <input type="text" id="inp-search-team-users" class="form-control"
+                  placeholder="Search by name, role or username..."
+                  style="font-size: 0.8rem; padding: 6px 12px; height: 34px;">
+              </div>
+            </div>
+
+            <div class="table-responsive">
+              <table class="b2b-table">
+                <thead>
+                  <tr>
+                    <th>User &amp; Username</th>
+                    <th>Full Display Name</th>
+                    <th>Role</th>
+                    <th>Portal Access</th>
+                    <th>Contact</th>
+                    <th>Status</th>
+                    <th style="text-align: right;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="b2b-team-users-tbody">
+                  <tr>
+                    <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 24px;">Loading user accounts...
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Role Permissions Reference Matrix -->
+          <div class="b2b-card">
+            <div class="b2b-section-header">
+              <h3>Role Permissions Reference Matrix</h3>
+              <span style="font-size: 0.82rem; color: var(--text-muted);">Summary of system privileges and portal
+                boundaries</span>
+            </div>
+            <div class="table-responsive">
+              <table class="b2b-table" style="font-size: 0.84rem;">
+                <thead>
+                  <tr>
+                    <th>Role</th>
+                    <th>Default Accounts</th>
+                    <th>Permissions</th>
+                    <th>Portal Scope</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><span class="b2b-role-badge role-badge-admin">Administrator</span></td>
+                    <td><strong>ADMIN</strong></td>
+                    <td>Full dual access: Master bank accounts, company branding, add/delete users, password change,
+                      commercial pricing</td>
+                    <td><strong style="color: #8e44ad;">Dual Access (B2C &amp; B2B Portals)</strong></td>
+                  </tr>
+                  <tr>
+                    <td><span class="b2b-role-badge role-badge-manager">B2B Commercial Manager</span></td>
+                    <td><strong>b2bmanager</strong></td>
+                    <td>Create &amp; approve quotes, generate official PIs, manage dealer directory, product pricing,
+                      export PDF</td>
+                    <td><strong style="color: #0071e3;">B2B Portal Only</strong></td>
+                  </tr>
+                  <tr>
+                    <td><span class="b2b-role-badge role-badge-exec">B2B Sales Executive</span></td>
+                    <td><strong>b2bexec</strong></td>
+                    <td>Draft dealer quotes, generate PIs, catalog search (cannot alter dealer credit limits or delete
+                      quotes)</td>
+                    <td><strong style="color: #248a3d;">B2B Portal Only</strong></td>
+                  </tr>
+                  <tr>
+                    <td><span class="b2b-role-badge" style="background: rgba(255, 149, 0, 0.12); color: #d97706;">B2C
+                        Sales Representative</span></td>
+                    <td><strong>SALES / Anish / Rahul / Kiran</strong></td>
+                    <td>Residential rooftop solar proposals, PM Surya Ghar Muft Bijli subsidy calculations, customer
+                      PDFs</td>
+                    <td><strong style="color: #d97706;">B2C Residential Portal Only</strong></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================================================================
+             VIEW 9: EXECUTIVE UNIFIED HUB (B2C & B2B SINGLE-PANE DASHBOARD)
+             Exclusive to Administrator role
+             =================================================================== -->
+        <section id="view-executive-hub" class="b2b-view">
+          <!-- Executive Division Hero Bar -->
+          <div class="b2b-card"
+            style="padding: 24px; background: linear-gradient(135deg, rgba(175, 82, 222, 0.06) 0%, rgba(0, 113, 227, 0.04) 50%, rgba(255, 255, 255, 0.98) 100%); border: 1px solid rgba(175, 82, 222, 0.2); margin-bottom: 24px;">
+            <div
+              style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px;">
+              <div>
+                <div
+                  style="display: inline-flex; align-items: center; gap: 8px; background: rgba(175, 82, 222, 0.08); padding: 4px 12px; border-radius: 20px; font-size: 0.75rem; font-weight: 700; color: #8e44ad; border: 1px solid rgba(175, 82, 222, 0.2); margin-bottom: 8px;">
+                  <span>🌐 EXECUTIVE MASTER CONSOLE</span>
+                </div>
+                <h2 style="font-size: 1.5rem; font-weight: 700; color: var(--text-main); letter-spacing: -0.02em;">B2C &amp; B2B
+                  Unified Business Intelligence</h2>
+                <p style="font-size: 0.88rem; color: var(--text-muted); max-width: 680px; margin-top: 4px;">
+                  Complete high-level visibility across both divisions. Manage B2C residential rooftop installations and
+                  B2B commercial dealer distributions from one place.
+                </p>
+              </div>
+
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <button type="button" class="btn-secondary btn-sm" id="btn-refresh-exec-hub"
+                  style="display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px;">
+                  <span>🔄 Refresh Live Data</span>
+                </button>
+                <a href="../" class="btn-primary btn-sm"
+                  style="display: inline-flex; align-items: center; gap: 6px; padding: 7px 16px; background: #34c759; border-color: rgba(52, 199, 89, 0.4); text-decoration: none;">
+                  <span>☀️ Open B2C Portal ↗</span>
+                </a>
+              </div>
+            </div>
+
+            <!-- Revenue Split Meter -->
+            <div style="margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--border-color);">
+              <div
+                style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 0.82rem;">
+                <span style="color: #ff9500; font-weight: 700;">☀️ B2C Residential Solar: <span
+                    id="b2b-exec-b2c-share">0%</span> (<span id="b2b-exec-b2c-split-rev">₹0</span>)</span>
+                <span style="color: #0071e3; font-weight: 700;">🏢 B2B Commercial Division: <span
+                    id="b2b-exec-b2b-share">0%</span> (<span id="b2b-exec-b2b-split-rev">₹0</span>)</span>
+              </div>
+              <div
+                style="width: 100%; height: 10px; background: rgba(0,0,0,0.06); border-radius: 999px; overflow: hidden; display: flex;">
+                <div id="b2b-exec-b2c-bar"
+                  style="width: 50%; height: 100%; background: linear-gradient(90deg, #ff9500, #ffb340); transition: width 0.6s ease;">
+                </div>
+                <div id="b2b-exec-b2b-bar"
+                  style="width: 50%; height: 100%; background: linear-gradient(90deg, #0071e3, #47a0ff); transition: width 0.6s ease;">
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4 Executive KPI Cards -->
+          <div class="b2b-stats-grid" style="margin-bottom: 24px;">
+            <div class="b2b-stat-card" style="border-left: 4px solid #af52de;">
+              <div class="b2b-stat-icon stat-purple">💰</div>
+              <div class="b2b-stat-info">
+                <div class="label">Total Combined Revenue</div>
+                <div id="b2b-exec-stat-total-rev" class="value">₹0</div>
+                <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 2px;">
+                  Across <strong id="b2b-exec-stat-total-quotes" style="color: var(--text-main);">0</strong> total proposals
+                </div>
+              </div>
+            </div>
+
+            <div class="b2b-stat-card" style="border-left: 4px solid #ff9500;">
+              <div class="b2b-stat-icon stat-amber">☀️</div>
+              <div class="b2b-stat-info">
+                <div class="label">B2C Residential Revenue</div>
+                <div id="b2b-exec-stat-b2c-rev" class="value" style="color: #ff9500;">₹0</div>
+                <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 2px;">
+                  <strong id="b2b-exec-stat-b2c-kw" style="color: var(--text-main);">0</strong> kW Installed • Net: <span
+                    id="b2b-exec-stat-b2c-net" style="color: #0071e3;">₹0</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="b2b-stat-card" style="border-left: 4px solid #0071e3;">
+              <div class="b2b-stat-icon stat-blue">🏢</div>
+              <div class="b2b-stat-info">
+                <div class="label">B2B Commercial Pipeline</div>
+                <div id="b2b-exec-stat-b2b-rev" class="value" style="color: #0071e3;">₹0</div>
+                <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 2px;">
+                  PIs: <strong id="b2b-exec-stat-b2b-pi-val" style="color: #34c759;">₹0</strong> • Dealers: <span
+                    id="b2b-exec-stat-dealers" style="color: var(--text-main);">0</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="b2b-stat-card" style="border-left: 4px solid #34c759;">
+              <div class="b2b-stat-icon stat-green">🏛️</div>
+              <div class="b2b-stat-info">
+                <div class="label">Govt Solar Subsidies</div>
+                <div id="b2b-exec-stat-subsidies" class="value" style="color: #34c759;">₹0</div>
+                <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 2px;">
+                  PM Surya Ghar Muft Bijli Yojana
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Dual Division Comparison Panels -->
+          <div class="b2b-dual-comparison-grid" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-bottom: 24px;">
+
+            <!-- Left: B2C Residential Division Details -->
+            <div class="b2b-card" style="border: 1px solid rgba(255, 149, 0, 0.25);">
+              <div class="b2b-section-header"
+                style="border-bottom: 1px solid rgba(255, 149, 0, 0.15); padding-bottom: 12px; margin-bottom: 16px;">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <span style="font-size: 1.25rem;">☀️</span>
+                  <div>
+                    <h3 style="font-size: 1.05rem; font-weight: 700; color: var(--text-main);">B2C Residential Operations</h3>
+                    <p style="font-size: 0.78rem; color: var(--text-muted);">Home rooftop solar, subsides &amp; field sales reps
+                    </p>
+                  </div>
+                </div>
+                <a href="../" class="btn-secondary btn-sm"
+                  style="font-size: 0.75rem; padding: 4px 10px; color: #ff9500; border-color: rgba(255, 149, 0, 0.35); text-decoration: none;">
+                  Launch B2C →
+                </a>
+              </div>
+
+              <!-- Mini stats badges -->
+              <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px;">
+                <div
+                  style="background: var(--bg-secondary); border: 1px solid var(--border-color); padding: 10px; border-radius: 8px; text-align: center;">
+                  <div style="font-size: 0.72rem; color: var(--text-muted);">Total Quotes</div>
+                  <div id="b2b-exec-b2c-cnt" style="font-size: 1.15rem; font-weight: 700; color: var(--text-main);">0</div>
+                </div>
+                <div
+                  style="background: var(--bg-secondary); border: 1px solid var(--border-color); padding: 10px; border-radius: 8px; text-align: center;">
+                  <div style="font-size: 0.72rem; color: var(--text-muted);">Avg Plant Size</div>
+                  <div id="b2b-exec-b2c-avg-kw" style="font-size: 1.15rem; font-weight: 700; color: #ff9500;">0 kW</div>
+                </div>
+                <div
+                  style="background: var(--bg-secondary); border: 1px solid var(--border-color); padding: 10px; border-radius: 8px; text-align: center;">
+                  <div style="font-size: 0.72rem; color: var(--text-muted);">Active Reps</div>
+                  <div id="b2b-exec-b2c-reps-cnt" style="font-size: 1.15rem; font-weight: 700; color: #34c759;">0</div>
+                </div>
+              </div>
+
+              <!-- Recent B2C Proposals Table -->
+              <h4
+                style="font-size: 0.82rem; font-weight: 700; color: var(--text-muted); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.04em;">
+                Recent Residential Proposals</h4>
+              <div class="table-responsive" style="max-height: 320px; overflow-x: auto; overflow-y: auto;">
+                <table class="b2b-table" style="font-size: 0.8rem;">
+                  <thead>
+                    <tr>
+                      <th>Quote #</th>
+                      <th>Client</th>
+                      <th>Capacity</th>
+                      <th>Total Cost</th>
+                      <th>Sales Rep</th>
+                    </tr>
+                  </thead>
+                  <tbody id="b2b-exec-b2c-table-body">
+                    <tr>
+                      <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 20px;">Loading B2C
+                        proposals...</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Right: B2B Commercial Division Details -->
+            <div class="b2b-card" style="border: 1px solid rgba(0, 113, 227, 0.25);">
+              <div class="b2b-section-header"
+                style="border-bottom: 1px solid rgba(0, 113, 227, 0.15); padding-bottom: 12px; margin-bottom: 16px;">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <span style="font-size: 1.25rem;">🏢</span>
+                  <div>
+                    <h3 style="font-size: 1.05rem; font-weight: 700; color: var(--text-main);">B2B Commercial Operations</h3>
+                    <p style="font-size: 0.78rem; color: var(--text-muted);">Distributor orders, Proforma Invoices &amp; GST
+                      splits</p>
+                  </div>
+                </div>
+                <button type="button" class="btn-secondary btn-sm" onclick="window.B2BApp.switchView('create-quote')"
+                  style="font-size: 0.75rem; padding: 4px 10px; color: #0071e3; border-color: rgba(0, 113, 227, 0.35);">
+                  ➕ New Quote
+                </button>
+              </div>
+
+              <!-- Mini stats badges -->
+              <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px;">
+                <div
+                  style="background: var(--bg-secondary); border: 1px solid var(--border-color); padding: 10px; border-radius: 8px; text-align: center;">
+                  <div style="font-size: 0.72rem; color: var(--text-muted);">Commercial Quotes</div>
+                  <div id="b2b-exec-b2b-cnt" style="font-size: 1.15rem; font-weight: 700; color: var(--text-main);">0</div>
+                </div>
+                <div
+                  style="background: var(--bg-secondary); border: 1px solid var(--border-color); padding: 10px; border-radius: 8px; text-align: center;">
+                  <div style="font-size: 0.72rem; color: var(--text-muted);">Proforma Invoices</div>
+                  <div id="b2b-exec-b2b-pi-cnt" style="font-size: 1.15rem; font-weight: 700; color: #0071e3;">0</div>
+                </div>
+                <div
+                  style="background: var(--bg-secondary); border: 1px solid var(--border-color); padding: 10px; border-radius: 8px; text-align: center;">
+                  <div style="font-size: 0.72rem; color: var(--text-muted);">Authorized Dealers</div>
+                  <div id="b2b-exec-b2b-dealers-cnt" style="font-size: 1.15rem; font-weight: 700; color: #af52de;">0
+                  </div>
+                </div>
+              </div>
+
+              <!-- Recent B2B Items Table -->
+              <h4
+                style="font-size: 0.82rem; font-weight: 700; color: var(--text-muted); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.04em;">
+                Recent Commercial Quotes &amp; PIs</h4>
+              <div class="table-responsive" style="max-height: 320px; overflow-x: auto; overflow-y: auto;">
+                <table class="b2b-table" style="font-size: 0.8rem;">
+                  <thead>
+                    <tr>
+                      <th>Ref #</th>
+                      <th>Dealer</th>
+                      <th>Amount</th>
+                      <th>Status</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="b2b-exec-b2b-table-body">
+                    <tr>
+                      <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 20px;">Loading B2B items...
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Cross-Division Live Timeline Audit Stream -->
+          <div class="b2b-card">
+            <div class="b2b-section-header" style="margin-bottom: 16px;">
+              <div>
+                <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-main);">Unified Real-Time Transaction Stream</h3>
+                <p style="font-size: 0.82rem; color: var(--text-muted);">Live chronological feed of all proposals, commercial
+                  orders, and proforma invoices</p>
+              </div>
+
+              <!-- Timeline Filter Pills -->
+              <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                <button type="button" class="btn-secondary btn-sm b2b-timeline-pill active" data-filter="all"
+                  style="padding: 4px 10px; font-size: 0.75rem;">All Activity</button>
+                <button type="button" class="btn-secondary btn-sm b2b-timeline-pill" data-filter="b2c"
+                  style="padding: 4px 10px; font-size: 0.75rem; color: #ff9500;">☀️ B2C Only</button>
+                <button type="button" class="btn-secondary btn-sm b2b-timeline-pill" data-filter="b2b_quote"
+                  style="padding: 4px 10px; font-size: 0.75rem; color: #0071e3;">🏢 B2B Quotes</button>
+                <button type="button" class="btn-secondary btn-sm b2b-timeline-pill" data-filter="b2b_pi"
+                  style="padding: 4px 10px; font-size: 0.75rem; color: #34c759;">📑 PIs Only</button>
+              </div>
+            </div>
+
+            <div class="table-responsive">
+              <table class="b2b-table">
+                <thead>
+                  <tr>
+                    <th>Division</th>
+                    <th>Reference #</th>
+                    <th>Customer / Dealer</th>
+                    <th>Details</th>
+                    <th>Value (₹)</th>
+                    <th>Owner / Rep</th>
+                    <th>Date</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="b2b-exec-timeline-body">
+                  <tr>
+                    <td colspan="8" style="text-align: center; color: var(--text-muted); padding: 24px;">Loading unified stream...
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       3. EXACT PROFORMA INVOICE PREVIEW MODAL (A4 PRINT & EXPORT)
+       Matching User's Attached Template 1:1
+       ========================================================================= -->
+  <div id="b2b-pi-modal" class="b2b-modal-backdrop" style="display: none;">
+    <div class="b2b-pi-preview-container">
+
+      <!-- Interactive Toolbar -->
+      <div class="pi-preview-toolbar">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span style="font-size: 1.2rem;">📑</span>
+          <span style="font-weight: 700; color: var(--text-main); font-size: 1rem;">Official Proforma Invoice: <span
+              id="pi-modal-number-title" style="color: #0071e3;">KE-26-27/CD/009</span></span>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+          <!-- Entity / Brand Switcher on Toolbar -->
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <label for="select-pi-modal-brand" style="font-size: 0.78rem; color: var(--text-muted);">Entity / GST:</label>
+            <select id="select-pi-modal-brand" class="form-control"
+              style="font-size: 0.8rem; padding: 4px 8px; width: auto; height: 32px;">
+              <option value="kenergy" selected>⚡ K Energy (GST: 36AAMCK6275A1ZG)</option>
+              <option value="kehansri">☀️ KehanSri Technologies (GST: 36AAFCK9821K1Z4)</option>
+              <option value="custom" id="opt-modal-brand-custom">🖼️ Custom Entity Profile</option>
+            </select>
+          </div>
+
+          <!-- Quick Change Logo Button -->
+          <input type="file" id="inp-modal-change-logo" accept="image/*" style="display: none;">
+          <button type="button" id="btn-modal-change-logo" class="btn-secondary btn-sm"
+            title="Upload/change company logo in this template"
+            style="display: flex; align-items: center; gap: 4px; font-weight: 600;"
+            onclick="document.getElementById('inp-modal-change-logo').click();">
+            <span>📷 Change Logo</span>
+          </button>
+
+          <!-- Quick Signature Options -->
+          <input type="file" id="inp-modal-change-signature" accept="image/*" style="display: none;">
+          <div style="display: flex; align-items: center; gap: 4px;">
+            <button type="button" id="btn-modal-change-signature" class="btn-secondary btn-sm"
+              title="Upload signature image (PNG, JPG, SVG) for this template"
+              style="display: flex; align-items: center; gap: 4px; font-weight: 600;"
+              onclick="document.getElementById('inp-modal-change-signature').click();">
+              <span>✍️ Upload Signature</span>
+            </button>
+            <button type="button" id="btn-modal-draw-signature" class="btn-secondary btn-sm"
+              title="Draw digital signature with stylus, touch pad, or mouse"
+              style="display: flex; align-items: center; gap: 4px; font-weight: 600;"
+              onclick="if(window.B2BApp &amp;&amp; window.B2BApp.openSignatureModal) window.B2BApp.openSignatureModal();">
+              <span>🖊️ Draw Sign</span>
+            </button>
+            <button type="button" id="btn-modal-reset-signature" class="btn-secondary btn-sm"
+              title="Reset to default official signature stamp"
+              style="display: none; align-items: center; gap: 4px; color: #dc2626;"
+              onclick="if(window.B2BPdf &amp;&amp; window.B2BPdf.resetCustomSignature) window.B2BPdf.resetCustomSignature(document.getElementById('pi-modal-render-container'));">
+              <span>✕ Reset</span>
+            </button>
+          </div>
+
+          <!-- Technology Partner Brand Logo Selector -->
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <label for="select-pi-partner-brand" style="font-size: 0.78rem; color: var(--text-muted); font-weight: 600;">Partner Brand:</label>
+            <select id="select-pi-partner-brand" class="form-control"
+              style="font-size: 0.8rem; padding: 4px 8px; width: auto; height: 32px; font-weight: 600;">
+              <option value="adani" selected>🔵 Adani Solar</option>
+              <option value="tata">🔴 Tata Power Solar</option>
+              <option value="waaree">🟢 Waaree Solar</option>
+              <option value="rayzon">🟡 Rayzon Solar</option>
+              <option value="polycab">🟣 Polycab</option>
+              <option value="custom">📁 Custom Upload...</option>
+            </select>
+            <input type="file" id="inp-modal-change-partner-logo" accept="image/*" style="display: none;">
+          </div>
+
+          <!-- Bank Account Switcher on Toolbar -->
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <label for="select-pi-modal-bank" style="font-size: 0.78rem; color: var(--text-muted);">Bank Account:</label>
+            <select id="select-pi-modal-bank" class="form-control"
+              style="font-size: 0.8rem; padding: 4px 8px; width: auto; height: 32px;">
+              <option value="bank2" selected>Bank 2: K Energy Solutions (038205006367)</option>
+              <option value="bank1">Bank 1: KehanSri Solar (38205006367)</option>
+            </select>
+          </div>
+
+          <!-- Save Proforma Invoice Button -->
+          <button type="button" id="btn-save-pi-modal" class="btn-primary btn-sm"
+            style="background: #0071e3; border-color: #0071e3; font-weight: 700; display: flex; align-items: center; gap: 5px;"
+            title="Save all changes, brand logos and signatures made to this Proforma Invoice">
+            <span>💾 Save</span>
+          </button>
+
+          <!-- WhatsApp Share -->
+          <button id="btn-whatsapp-pi-modal" class="btn-success btn-sm"
+            style="font-weight: 600;"
+            title="Send Proforma Invoice details to dealer via WhatsApp">
+            <span>📱 WhatsApp</span>
+          </button>
+
+          <!-- Download HTML Backup -->
+          <button id="btn-download-pi-modal" class="btn-secondary btn-sm" title="Save offline HTML file">
+            <span>📥 Download</span>
+          </button>
+
+          <!-- Direct Download Authentic A4 PDF -->
+          <button id="btn-export-pdf-pi-modal" class="btn-primary btn-sm"
+            title="Directly generate & download authentic A4 Proforma Invoice PDF">
+            <span>📄 Download PDF</span>
+          </button>
+
+          <!-- Print / Save as PDF (Auto-saves first) -->
+          <button id="btn-print-pi-modal" class="btn-secondary btn-sm"
+            style="font-weight: 700; color: #0f172a; border-color: #94a3b8; display: flex; align-items: center; gap: 5px;"
+            title="Saves all changes first, then opens print preview">
+            <span>🖨️ Save &amp; Print</span>
+          </button>
+
+          <!-- Close Modal -->
+          <button id="btn-close-pi-modal" class="btn-secondary btn-sm">
+            <span>✕ Close</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Scrollable Preview Area for exact A4 paper render -->
+      <div class="pi-preview-scrollable">
+        <div id="pi-modal-render-container">
+          <!-- Rendered 1:1 by B2BPdf.renderExactTemplate -->
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       4. BULK PRODUCT CATALOG UPLOAD MODAL (CSV / CODE-WISE)
+       ========================================================================= -->
+  <div id="b2b-bulk-upload-modal" class="b2b-modal-backdrop" style="display: none;">
+    <div class="b2b-card"
+      style="width: 100%; max-width: 680px; padding: 28px; border-radius: 14px; box-shadow: var(--shadow-lg);">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+        <div>
+          <h3 style="font-size: 1.15rem; font-weight: 700; color: var(--text-main);">Upload Product Catalog (Code-Wise CSV)</h3>
+          <p style="font-size: 0.82rem; color: var(--text-muted);">Import or update equipment by SKU code with standard commercial
+            prices &amp; statutory GST.</p>
+        </div>
+        <button type="button" class="btn-secondary btn-sm"
+          onclick="document.getElementById('b2b-bulk-upload-modal').style.display='none'">✕ Close</button>
+      </div>
+
+      <!-- File Input -->
+      <div class="form-group">
+        <label for="inp-csv-file">Select CSV File from Computer</label>
+        <input type="file" id="inp-csv-file" accept=".csv,text/csv,text/plain" class="form-control"
+          style="padding: 6px;">
+      </div>
+
+      <!-- Or Paste CSV Text -->
+      <div class="form-group">
+        <label for="txt-csv-paste">Or Paste CSV Text (Columns: code, name, category, brand, hsn_code, unit_price,
+          gst_rate, unit)</label>
+        <textarea id="txt-csv-paste" class="form-control"
+          style="min-height: 120px; font-family: monospace; font-size: 0.8rem;" placeholder="code,name,category,brand,hsn_code,unit_price,gst_rate,unit
+ADANI-3KW-KIT,ADANI TOPCON DCR 3KW 1PH 615WP 1 KIT WITH 5 PANELS,Solar Kits / Packages,Adani,85414011,103619,5,Kit
+POLYCAB-4SQMM-DC,Polycab dc Cable Block,Cables & Wiring,Polycab,85444990,55,18,Mtrs"></textarea>
+      </div>
+
+      <!-- Preview Summary -->
+      <div id="bulk-upload-preview-summary"
+        style="display: none; padding: 10px; background: rgba(0, 113, 227, 0.08); border: 1px solid rgba(0, 113, 227, 0.2); border-radius: 8px; font-size: 0.82rem; color: #0071e3; margin-bottom: 14px;">
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 10px;">
+        <button type="button" id="btn-parse-csv-preview" class="btn-secondary">
+          <span>🔍 Preview Data</span>
+        </button>
+        <button type="button" id="btn-submit-bulk-upload" class="btn-primary" disabled>
+          <span>🚀 Import Products into Database</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       5. SINGLE PRODUCT ADD / EDIT MODAL
+       ========================================================================= -->
+  <div id="b2b-single-product-modal" class="b2b-modal-backdrop" style="display: none;">
+    <div class="b2b-card"
+      style="width: 100%; max-width: 540px; padding: 28px; border-radius: 14px; box-shadow: var(--shadow-lg);">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+        <h3 id="product-modal-title" style="font-size: 1.15rem; font-weight: 700; color: var(--text-main);">Add New Product</h3>
+        <button type="button" class="btn-secondary btn-sm"
+          onclick="document.getElementById('b2b-single-product-modal').style.display='none'">✕ Close</button>
+      </div>
+
+      <form id="form-single-product">
+        <input type="hidden" id="modal-prod-id" value="">
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="modal-prod-code">Product Code / SKU *</label>
+            <input type="text" id="modal-prod-code" class="form-control" placeholder="e.g. ADANI-3KW-KIT" required>
+          </div>
+
+          <div class="form-group">
+            <label for="modal-prod-brand">Brand / Manufacturer</label>
+            <input type="text" id="modal-prod-brand" class="form-control" placeholder="e.g. Adani Solar"
+              value="KehanSri">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="modal-prod-name">Product Name / Description *</label>
+          <input type="text" id="modal-prod-name" class="form-control"
+            placeholder="e.g. ADANI TOPCON DCR 3KW 1PH 615WP 1 KIT" required>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="modal-prod-category">Category</label>
+            <select id="modal-prod-category" class="form-control">
+              <option value="Solar Kits / Packages">Solar Kits / Packages</option>
+              <option value="Solar Panels">Solar Panels</option>
+              <option value="Inverters">Inverters</option>
+              <option value="Cables & Wiring">Cables & Wiring</option>
+              <option value="Mounting Structures">Mounting Structures</option>
+              <option value="Switchgear">Switchgear / DCDB</option>
+              <option value="Earthing & Safety">Earthing & Safety</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="modal-prod-hsn">HSN Code</label>
+            <input type="text" id="modal-prod-hsn" class="form-control" placeholder="e.g. 85414011" value="8541">
+          </div>
+        </div>
+
+        <div class="form-grid-3">
+          <div class="form-group">
+            <label for="modal-prod-price">Base Unit Price (₹) [Excl. GST] *</label>
+            <input type="number" id="modal-prod-price" class="form-control" placeholder="Price" step="0.01" required>
+          </div>
+
+          <div class="form-group">
+            <label for="modal-prod-gst">GST Rate (%)</label>
+            <select id="modal-prod-gst" class="form-control">
+              <option value="5" selected>5%</option>
+              <option value="18">18%</option>
+              <option value="12">12%</option>
+              <option value="0">0%</option>
+              <option value="28">28%</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="modal-prod-unit">Unit</label>
+            <input type="text" id="modal-prod-unit" class="form-control" placeholder="Unit" value="Nos">
+          </div>
+        </div>
+
+        <!-- Live Preview of Single Individual Product Full Price With GST -->
+        <div
+          style="background: rgba(52, 199, 89, 0.06); border: 1px solid rgba(52, 199, 89, 0.25); border-radius: 10px; padding: 12px 16px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center;">
+          <div>
+            <div
+              style="font-size: 0.78rem; color: #15803d; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em;">
+              ⭐ Single Unit Full Price (Incl. GST)</div>
+            <div id="modal-prod-single-calc-breakdown" style="font-size: 0.74rem; color: var(--text-muted); margin-top: 2px;">
+              Enter price &amp; GST to preview single product total</div>
+          </div>
+          <div id="modal-prod-single-price-preview"
+            style="font-size: 1.35rem; font-weight: 800; color: #16a34a; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;">₹0.00</div>
+        </div>
+
+        <div class="form-group">
+          <label for="modal-prod-desc">Specifications / Package Inclusions</label>
+          <textarea id="modal-prod-desc" class="form-control" placeholder="Brief technical specifications"></textarea>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px;">
+          <button type="submit" class="btn-primary" style="padding: 10px 20px;">
+            <span>Save Product to Catalog</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       6. EDIT USER & CHANGE PASSWORD MODAL (ADMIN ONLY)
+       ========================================================================= -->
+  <div id="modal-b2b-edit-user" class="b2b-modal-backdrop" style="display: none;">
+    <div class="b2b-card"
+      style="width: 100%; max-width: 540px; padding: 26px; border-radius: 14px; box-shadow: var(--shadow-lg); border: 1px solid rgba(0, 113, 227, 0.25);">
+      <div
+        style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border-color);">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span style="font-size: 1.3rem;">✏️</span>
+          <div>
+            <h3 style="font-size: 1.15rem; font-weight: 700; color: var(--text-main);">Edit User &amp; Credentials</h3>
+            <p id="lbl-b2b-edit-user-sub" style="font-size: 0.78rem; color: var(--text-muted);">Modify account details, roles, or
+              change password</p>
+          </div>
+        </div>
+        <button type="button" class="btn-secondary btn-sm" id="btn-close-b2b-edit-user">✕</button>
+      </div>
+
+      <div id="b2b-edit-user-error"
+        style="display: none; background: rgba(255, 59, 48, 0.1); border: 1px solid rgba(255, 59, 48, 0.25); color: #ff3b30; padding: 10px 14px; border-radius: 8px; font-size: 0.82rem; margin-bottom: 14px;">
+      </div>
+
+      <form id="b2b-form-edit-user">
+        <input type="hidden" id="edit-b2b-user-id" value="">
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="edit-b2b-user-username">Username</label>
+            <input type="text" id="edit-b2b-user-username" class="form-control" required autocomplete="off">
+          </div>
+
+          <div class="form-group">
+            <label for="edit-b2b-user-role">Account Role *</label>
+            <select id="edit-b2b-user-role" class="form-control" style="font-weight: 600;">
+              <option value="b2b_executive">💼 B2B Commercial Executive</option>
+              <option value="b2b_manager">🏢 B2B Commercial Manager</option>
+              <option value="sales">☀️ B2C Sales Representative</option>
+              <option value="admin">👑 Full Administrator</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="edit-b2b-user-fullname">Full Display Name *</label>
+          <input type="text" id="edit-b2b-user-fullname" class="form-control" required>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="edit-b2b-user-phone">Phone Number</label>
+            <input type="tel" id="edit-b2b-user-phone" class="form-control" placeholder="+91 9876543210">
+          </div>
+
+          <div class="form-group">
+            <label for="edit-b2b-user-email">Email Address</label>
+            <input type="email" id="edit-b2b-user-email" class="form-control" placeholder="user@kehansrisolar.com">
+          </div>
+        </div>
+
+        <!-- Change Password Box -->
+        <div
+          style="background: rgba(0, 113, 227, 0.04); border: 1px dashed rgba(0, 113, 227, 0.3); border-radius: 12px; padding: 14px; margin-top: 6px; margin-bottom: 16px;">
+          <div style="font-size: 0.84rem; font-weight: 700; color: #0071e3; margin-bottom: 4px;">🔑 Change Password
+            (Optional)</div>
+          <div style="font-size: 0.74rem; color: var(--text-muted); margin-bottom: 10px;">Leave blank if you do not want to alter
+            this user's password.</div>
+
+          <div class="form-grid-2">
+            <div class="form-group" style="margin-bottom: 0;">
+              <label for="edit-b2b-user-password" style="font-size: 0.76rem;">New Password</label>
+              <input type="password" id="edit-b2b-user-password" class="form-control" placeholder="Minimum 4 chars"
+                autocomplete="new-password">
+            </div>
+
+            <div class="form-group" style="margin-bottom: 0;">
+              <label for="edit-b2b-user-confirm-password" style="font-size: 0.76rem;">Confirm New Password</label>
+              <input type="password" id="edit-b2b-user-confirm-password" class="form-control"
+                placeholder="Repeat new password" autocomplete="new-password">
+            </div>
+          </div>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 10px;">
+          <button type="button" class="btn-secondary" id="btn-cancel-b2b-edit-user">Cancel</button>
+          <button type="submit" id="btn-submit-b2b-edit-user" class="btn-primary"
+            style="padding: 10px 22px; font-weight: 600;">
+            <span>💾 Save User Changes</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       7. REQUEST EDIT PERMISSION MODAL (EXECUTIVE WORKFLOW)
+       ========================================================================= -->
+  <div id="modal-b2b-request-edit" class="b2b-modal-backdrop" style="display: none;">
+    <div class="b2b-card"
+      style="width: 100%; max-width: 500px; padding: 24px; border-radius: 14px; box-shadow: var(--shadow-lg); border: 1px solid rgba(255, 149, 0, 0.3);">
+      <div
+        style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border-color);">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span style="font-size: 1.4rem;">🔑</span>
+          <div>
+            <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-main);">Request Edit Permission</h3>
+            <p style="font-size: 0.78rem; color: var(--text-muted);">Executives require manager authorization to edit existing
+              records</p>
+          </div>
+        </div>
+        <button type="button" class="btn-secondary btn-sm" onclick="window.B2BApp.closeRequestEditModal()">✕</button>
+      </div>
+
+      <div
+        style="background: rgba(255, 149, 0, 0.08); border: 1px solid rgba(255, 149, 0, 0.25); border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; font-size: 0.8rem; color: #d97706;">
+        <strong>Document:</strong> <span id="lbl-request-edit-doc-title">Loading...</span>
+      </div>
+
+      <form id="b2b-form-request-edit">
+        <input type="hidden" id="inp-request-edit-type" value="">
+        <input type="hidden" id="inp-request-edit-id" value="">
+
+        <div class="form-group">
+          <label for="inp-request-edit-reason">Reason for Requesting Edit Access *</label>
+          <textarea id="inp-request-edit-reason" class="form-control" rows="3" required
+            placeholder="Specify why changes are needed (e.g., Dealer requested change in solar panel quantity or pricing revision)..."></textarea>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px;">
+          <button type="button" class="btn-secondary" onclick="window.B2BApp.closeRequestEditModal()">Cancel</button>
+          <button type="submit" class="btn-primary"
+            style="font-weight: 600;">
+            <span>Submit Request for Approval</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       8. REVIEW EDIT REQUEST MODAL (MANAGER / ADMIN WORKFLOW)
+       ========================================================================= -->
+  <div id="modal-b2b-review-edit" class="b2b-modal-backdrop" style="display: none;">
+    <div class="b2b-card"
+      style="width: 100%; max-width: 520px; padding: 24px; border-radius: 14px; box-shadow: var(--shadow-lg); border: 1px solid rgba(52, 199, 89, 0.3);">
+      <div
+        style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border-color);">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span style="font-size: 1.4rem;">⚖️</span>
+          <div>
+            <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-main);">Review Executive Edit Request</h3>
+            <p style="font-size: 0.78rem; color: var(--text-muted);">Grant or reject individual document editing access</p>
+          </div>
+        </div>
+        <button type="button" class="btn-secondary btn-sm" onclick="window.B2BApp.closeReviewEditModal()">✕</button>
+      </div>
+
+      <div
+        style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 10px; padding: 12px 14px; margin-bottom: 16px; font-size: 0.82rem; line-height: 1.5; color: var(--text-main);">
+        <div><strong>Document:</strong> <span id="lbl-review-edit-doc-title">-</span></div>
+        <div><strong>Requested By:</strong> <span id="lbl-review-edit-requested-by">-</span></div>
+        <div><strong>Requested At:</strong> <span id="lbl-review-edit-requested-at">-</span></div>
+        <div style="margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--border-color);">
+          <strong style="color: #ff9500;">Reason:</strong> <span id="lbl-review-edit-reason">-</span>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="inp-review-edit-notes">Manager / Admin Notes (Optional)</label>
+        <input type="text" id="inp-review-edit-notes" class="form-control"
+          placeholder="Add approval remarks or rejection rationale...">
+      </div>
+
+      <div style="display: flex; justify-content: space-between; gap: 10px; margin-top: 20px;">
+        <button type="button" class="btn-secondary" onclick="window.B2BApp.closeReviewEditModal()">Dismiss</button>
+        <div style="display: flex; gap: 10px;">
+          <button type="button" class="btn-secondary" style="color: #ff3b30; border-color: rgba(255, 59, 48, 0.3);"
+            onclick="window.B2BApp.submitReviewEdit('reject')">
+            <span>✕ Reject Request</span>
+          </button>
+          <button type="button" class="btn-success"
+            style="font-weight: 600;"
+            onclick="window.B2BApp.submitReviewEdit('approve')">
+            <span>✓ Approve Edit Access</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       9. CANCEL DOCUMENT MODAL (RED STATE INDICATOR WORKFLOW)
+       ========================================================================= -->
+  <div id="modal-b2b-cancel-doc" class="b2b-modal-backdrop" style="display: none;">
+    <div class="b2b-card"
+      style="width: 100%; max-width: 480px; padding: 24px; border-radius: 14px; box-shadow: var(--shadow-lg); border: 1px solid rgba(255, 59, 48, 0.3);">
+      <div
+        style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border-color);">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span style="font-size: 1.4rem;">🚫</span>
+          <div>
+            <h3 style="font-size: 1.1rem; font-weight: 700; color: #ff3b30;">Cancel Document</h3>
+            <p style="font-size: 0.78rem; color: var(--text-muted);">Preserves record history while preventing further processing
+            </p>
+          </div>
+        </div>
+        <button type="button" class="btn-secondary btn-sm" onclick="window.B2BApp.closeCancelDocModal()">✕</button>
+      </div>
+
+      <div
+        style="background: rgba(255, 59, 48, 0.06); border: 1px solid rgba(255, 59, 48, 0.2); border-radius: 8px; padding: 12px 14px; margin-bottom: 16px; font-size: 0.82rem; color: var(--text-main);">
+        <div><strong>Document:</strong> <span id="lbl-cancel-doc-title">-</span></div>
+        <div style="margin-top: 4px; font-size: 0.76rem; color: #ff3b30;">
+          ⚠️ Cancelled records display a red indicator badge across all views and cannot be edited.
+        </div>
+      </div>
+
+      <form id="b2b-form-cancel-doc">
+        <input type="hidden" id="inp-cancel-doc-type" value="">
+        <input type="hidden" id="inp-cancel-doc-id" value="">
+
+        <div class="form-group">
+          <label for="inp-cancel-doc-reason">Reason for Cancellation *</label>
+          <textarea id="inp-cancel-doc-reason" class="form-control" rows="3" required
+            placeholder="Specify why this document is being cancelled (e.g. Order withdrawn by dealer, superseded by newer PI)..."></textarea>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px;">
+          <button type="button" class="btn-secondary" onclick="window.B2BApp.closeCancelDocModal()">Nevermind</button>
+          <button type="submit" class="btn-primary"
+            style="background: #ff3b30; border-color: rgba(255, 59, 48, 0.5); font-weight: 600;">
+            <span>Confirm Cancellation</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       10. DIGITAL SIGNATURE PAD & UPLOADER MODAL
+       ========================================================================= -->
+  <div id="b2b-modal-signature" class="b2b-modal-backdrop" style="display: none; z-index: 2200;">
+    <div class="b2b-card"
+      style="width: 100%; max-width: 560px; padding: 24px; border-radius: 16px; box-shadow: var(--shadow-xl); background: #ffffff;">
+      <div
+        style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border-color);">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span style="font-size: 1.4rem;">✍️</span>
+          <div>
+            <h3 style="font-size: 1.15rem; font-weight: 800; color: var(--text-main); margin: 0;">Authorised Digital Signature</h3>
+            <p style="font-size: 0.78rem; color: var(--text-muted); margin: 2px 0 0;">Draw live with stylus/mouse or upload an image file</p>
+          </div>
+        </div>
+        <button type="button" class="btn-secondary btn-sm" onclick="window.B2BApp.closeSignatureModal()">✕</button>
+      </div>
+
+      <!-- Tab Buttons: Draw vs Upload -->
+      <div style="display: flex; gap: 8px; margin-bottom: 14px;">
+        <button type="button" class="btn-secondary btn-sm active" id="tab-sig-draw" style="flex: 1; font-weight: 700;">
+          <span>🖊️ Draw on Canvas</span>
+        </button>
+        <button type="button" class="btn-secondary btn-sm" id="tab-sig-upload" style="flex: 1; font-weight: 700;">
+          <span>📤 Upload File</span>
+        </button>
+      </div>
+
+      <!-- Tab 1: Draw Pad -->
+      <div id="panel-sig-draw">
+        <div style="border: 2px dashed #94a3b8; border-radius: 12px; background: #fafbfc; position: relative; overflow: hidden; margin-bottom: 12px;">
+          <canvas id="b2b-signature-canvas" style="width: 100%; height: 180px; display: block; cursor: crosshair; touch-action: none;"></canvas>
+          <div style="position: absolute; bottom: 8px; right: 12px; font-size: 0.72rem; color: #94a3b8; pointer-events: none;">
+            Draw inside using mouse, stylus, or touch
+          </div>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <button type="button" class="btn-secondary btn-sm" id="btn-b2b-clear-sig">
+            <span>🗑️ Clear Pad</span>
+          </button>
+          <div style="display: flex; gap: 8px;">
+            <button type="button" class="btn-secondary btn-sm" onclick="window.B2BApp.closeSignatureModal()">Cancel</button>
+            <button type="button" class="btn-primary btn-sm" id="btn-b2b-apply-drawn-sig">
+              <span>Apply Signature</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 2: Upload File -->
+      <div id="panel-sig-upload" style="display: none;">
+        <div style="border: 2px dashed #cbd5e1; border-radius: 12px; padding: 24px; text-align: center; background: #f8fafc; margin-bottom: 14px;">
+          <div style="font-size: 2rem; margin-bottom: 8px;">📑</div>
+          <h4 style="font-size: 0.95rem; font-weight: 700; color: var(--text-main); margin-bottom: 4px;">Choose Signature Image</h4>
+          <p style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 14px;">Supports PNG with transparent background (recommended), JPG, or SVG.</p>
+          <input type="file" id="inp-b2b-modal-sig-file" accept="image/*" style="display: none;">
+          <button type="button" class="btn-primary btn-sm" onclick="document.getElementById('inp-b2b-modal-sig-file').click()">
+            <span>📁 Select File from Device</span>
+          </button>
+        </div>
+        <div id="b2b-sig-upload-preview-box" style="display: none; align-items: center; justify-content: space-between; padding: 12px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; margin-bottom: 14px;">
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <div style="width: 80px; height: 50px; background: #f1f5f9; border-radius: 6px; display: flex; align-items: center; justify-content: center; padding: 4px;">
+              <img id="img-b2b-sig-upload-preview" src="" alt="Signature Preview" style="max-height: 100%; max-width: 100%; object-fit: contain;">
+            </div>
+            <div>
+              <div style="font-size: 0.82rem; font-weight: 700; color: var(--text-main);" id="txt-b2b-sig-filename">signature.png</div>
+              <div style="font-size: 0.72rem; color: #16a34a; font-weight: 600;">Ready to apply</div>
+            </div>
+          </div>
+          <button type="button" class="btn-primary btn-sm" id="btn-b2b-apply-uploaded-sig">
+            <span>Apply Signature</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       SCRIPTS
+       ========================================================================= -->
+  <script src="../js/signature.js?v=8.0"></script>
+  <script src="js/b2b-calc.js?v=3.4"></script>
+  <script src="js/b2b-api.js?v=4.1"></script>
+  <script src="js/b2b-auth.js?v=4.0"></script>
+  <script src="js/b2b-pdf.js?v=4.0"></script>
+  <script src="js/b2b-app.js?v=3.9"></script>
+
+</body>
+
+</html>

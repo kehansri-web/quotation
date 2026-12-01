@@ -64,10 +64,10 @@ create table if not exists company_config (
   branch_address text not null default 'Banjara Hills, Road No 12, Hyderabad: 500034',
 
   bank2_label text default 'K Energy Solutions (2nd Company)',
-  bank2_name text default 'HDFC BANK LTD',
+  bank2_name text default 'ICIC BANK',
   bank2_account_name text default 'K Energy Solutions',
   bank2_account_number text default '50200088991122',
-  bank2_ifsc_code text default 'HDFC0000456',
+  bank2_ifsc_code text default 'ICIC0000382',
   bank2_branch_address text default 'Gachibowli Main Branch, Hyderabad: 500032',
 
   company_name text not null default 'KehanSri Solar',
@@ -142,8 +142,25 @@ Open **[http://localhost:8899](http://localhost:8899)** in your browser.
 
 | Role | Username | Password | Purpose |
 | :--- | :--- | :--- | :--- |
-| **👤 Salesperson** | `SALES` | `sales888` | Standard sales proposal creation, PDF generation & WhatsApp sharing |
-| **🛡️ Administrator** | `ADMIN` | `kehansri888` | Master company & bank details, admin portal & pipeline analytics |
+| **👤 B2C Salesperson** | `SALES` / `Anish` | `sales888` | Standard residential B2C proposal generation, PDF download & WhatsApp sharing |
+| **🛡️ Administrator** | `ADMIN` | `kehansri888` | Master company & bank details, admin portal, user management & pipeline analytics (both B2C and B2B) |
+| **🏢 B2B Commercial Manager** | `b2bmanager` | `b2bpass888` | Commercial partner quotations, dealer directory, and official Proforma Invoice generation |
+| **👨‍💼 B2B Sales Executive** | `b2bexec` | `b2bpass888` | B2B dealer quote drafting and Proforma Invoice management |
+
+---
+
+## 🏢 B2B Commercial Team Portal & Proforma Invoices
+
+Access the dedicated B2B portal at:
+- **Local Server**: [http://localhost:8899/b2b/](http://localhost:8899/b2b/)
+- **GitHub Pages**: [https://kehansri-web.github.io/quotation/b2b/](https://kehansri-web.github.io/quotation/b2b/)
+- **Direct Bridge**: Click **"🏢 Access B2B Partner Portal"** directly from the B2C login window.
+
+### Features:
+- **Authorized Dealers Directory**: Manage partners like *SURYODHAYA ENTERPRISE*, contact details, GSTIN, and credit limits.
+- **Dynamic Equipment Billing**: Multi-line item commercial quote builder (Adani TOPCON 3kW kits, Polycab DC cables, Waaree modules, Growatt inverters, etc.).
+- **Smart GST Engine**: Automatic calculation of Intra-state (CGST 50% + SGST 50% for Telangana) and Inter-state (IGST 100% for other states).
+- **Exact Proforma Invoice (PI) 1:1 Template**: Recreates the official *KehanSri Energy (OPC) Private Limited* A4 Proforma Invoice with bank details, terms & conditions, authorized signatory, and print-ready layout.
 
 ---
 

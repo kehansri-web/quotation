@@ -34,7 +34,20 @@ class AdminAuthManager {
       salesRep: "all",
       search: ""
     };
+    this.b2bFilters = {
+      preset: "all",
+      startDate: "",
+      endDate: "",
+      creator: "all",
+      status: "all",
+      search: ""
+    };
     this.cachedQuotesList = [];
+    this.cachedB2BQuotes = [];
+    this.cachedB2BPIs = [];
+    this.cachedB2BDealers = [];
+    this.filteredB2BList = [];
+    this.b2bSubView = "quotes";
     this.masterSalesRepsList = new Set(["ADMIN", "SALES"]);
     this._searchDebounce = null;
 
@@ -227,6 +240,23 @@ class AdminAuthManager {
    */
   async verifySession() {
     if (!this.token) {
+      // Check if Admin session exists from B2B portal
+      const b2bToken = localStorage.getItem("kehansri_b2b_token");
+      const b2bUser = localStorage.getItem("kehansri_b2b_user");
+      if (b2bToken && b2bUser) {
+        try {
+          const u = JSON.parse(b2bUser);
+          if (u.role === "admin" || u.isAdmin) {
+            this.token = b2bToken;
+            this.role = "admin";
+            this.username = u.username || "ADMIN";
+            this.displayName = u.displayName || "Administrator";
+            this.applyLockStateToUI();
+            return true;
+          }
+        } catch (e) { }
+      }
+
       this.role = null;
       this.username = null;
       this.displayName = null;
@@ -234,18 +264,50 @@ class AdminAuthManager {
       return false;
     }
 
-    if (this.token.startsWith("local_admin_session")) {
+    if (
+      this.token.startsWith("local_admin_session") ||
+      this.token.startsWith("master_admin_session") ||
+      this.token.startsWith("sb_b2b_admin")
+    ) {
       this.role = "admin";
-      this.username = "ADMIN";
-      this.displayName = "Administrator";
+      this.username = sessionStorage.getItem("quotecraft_auth_user") || localStorage.getItem("quotecraft_auth_user") || "ADMIN";
+      this.displayName = sessionStorage.getItem("quotecraft_auth_display") || localStorage.getItem("quotecraft_auth_display") || "Administrator";
+      try {
+        localStorage.setItem("kehansri_b2b_token", this.token);
+        localStorage.setItem("kehansri_b2b_user", JSON.stringify({
+          role: "admin",
+          username: this.username,
+          displayName: this.displayName,
+          isAdmin: true,
+          isManager: true
+        }));
+      } catch (_) {}
       this.applyLockStateToUI();
       return true;
     }
 
-    if (this.token.startsWith("local_sales_session")) {
-      this.role = "sales";
-      this.username = "SALES";
-      this.displayName = "Sales Executive";
+    if (
+      this.token.startsWith("local_sales_session") ||
+      this.token.startsWith("master_sales_session") ||
+      this.token.startsWith("cloud_session_") ||
+      this.token.startsWith("local_session_")
+    ) {
+      const savedRole = sessionStorage.getItem("quotecraft_auth_role") || localStorage.getItem("quotecraft_auth_role") || "sales";
+      this.role = savedRole;
+      this.username = sessionStorage.getItem("quotecraft_auth_user") || localStorage.getItem("quotecraft_auth_user") || "SALES";
+      this.displayName = sessionStorage.getItem("quotecraft_auth_display") || localStorage.getItem("quotecraft_auth_display") || "Sales Executive";
+      if (this.role === "admin") {
+        try {
+          localStorage.setItem("kehansri_b2b_token", this.token);
+          localStorage.setItem("kehansri_b2b_user", JSON.stringify({
+            role: "admin",
+            username: this.username,
+            displayName: this.displayName,
+            isAdmin: true,
+            isManager: true
+          }));
+        } catch (_) {}
+      }
       this.applyLockStateToUI();
       return true;
     }
@@ -260,6 +322,18 @@ class AdminAuthManager {
           this.role = data.role;
           this.username = data.username;
           this.displayName = data.displayName || data.username;
+
+          if (this.role === "admin") {
+            localStorage.setItem("kehansri_b2b_token", this.token);
+            localStorage.setItem("kehansri_b2b_user", JSON.stringify({
+              role: "admin",
+              username: this.username,
+              displayName: this.displayName,
+              isAdmin: true,
+              isManager: true
+            }));
+          }
+
           this.applyLockStateToUI();
           return true;
         }
@@ -269,6 +343,43 @@ class AdminAuthManager {
     // Invalid session
     this.logout(false);
     return false;
+  }
+
+  /**
+   * Safely persists auth session to sessionStorage and localStorage without quota failures
+   */
+  safeSaveAuthSession(token, role, username, displayName) {
+    try {
+      sessionStorage.setItem("quotecraft_auth_token", token);
+      sessionStorage.setItem("quotecraft_auth_role", role);
+      sessionStorage.setItem("quotecraft_auth_user", username);
+      sessionStorage.setItem("quotecraft_auth_display", displayName);
+    } catch (_) {}
+
+    try {
+      localStorage.setItem("quotecraft_auth_token", token);
+      localStorage.setItem("quotecraft_auth_role", role);
+      localStorage.setItem("quotecraft_auth_user", username);
+      localStorage.setItem("quotecraft_auth_display", displayName);
+    } catch (e) {
+      // Auto-purge bulky non-essential caches if browser quota is reached
+      try {
+        const bulkyKeys = [
+          'quotecraft_cloud_quotes_cache',
+          'quotecraft_quotes_local_cache',
+          'quotecraft_users_cache',
+          'b2b_custom_signature',
+          'quotecraft_saved_quotes_backup',
+          'kehansri_b2b_quotes',
+          'kehansri_b2b_pis'
+        ];
+        bulkyKeys.forEach(k => { try { localStorage.removeItem(k); } catch (_) {} });
+        localStorage.setItem("quotecraft_auth_token", token);
+        localStorage.setItem("quotecraft_auth_role", role);
+        localStorage.setItem("quotecraft_auth_user", username);
+        localStorage.setItem("quotecraft_auth_display", displayName);
+      } catch (e2) {}
+    }
   }
 
   /**
@@ -297,15 +408,32 @@ class AdminAuthManager {
         this.username = data.username;
         this.displayName = data.displayName || data.username;
 
-        sessionStorage.setItem("quotecraft_auth_token", this.token);
-        sessionStorage.setItem("quotecraft_auth_role", this.role);
-        sessionStorage.setItem("quotecraft_auth_user", this.username);
-        sessionStorage.setItem("quotecraft_auth_display", this.displayName);
+        this.safeSaveAuthSession(this.token, this.role, this.username, this.displayName);
 
-        localStorage.setItem("quotecraft_auth_token", this.token);
-        localStorage.setItem("quotecraft_auth_role", this.role);
-        localStorage.setItem("quotecraft_auth_user", this.username);
-        localStorage.setItem("quotecraft_auth_display", this.displayName);
+        // Sync B2B token in localStorage so B2B portal is authenticated simultaneously!
+        if (this.role === "admin") {
+          try {
+            localStorage.setItem("kehansri_b2b_token", this.token);
+            localStorage.setItem("kehansri_b2b_user", JSON.stringify({
+              role: "admin",
+              username: this.username,
+              displayName: this.displayName,
+              isAdmin: true,
+              isManager: true
+            }));
+          } catch (_) {
+            try {
+              sessionStorage.setItem("kehansri_b2b_token", this.token);
+              sessionStorage.setItem("kehansri_b2b_user", JSON.stringify({
+                role: "admin",
+                username: this.username,
+                displayName: this.displayName,
+                isAdmin: true,
+                isManager: true
+              }));
+            } catch (__) {}
+          }
+        }
 
         // Always fetch fresh company config and load user draft
         await this.fetchCompanyConfig();
@@ -352,15 +480,21 @@ class AdminAuthManager {
         this.username = cloudAuth.username;
         this.displayName = cloudAuth.displayName || cloudAuth.username;
 
-        sessionStorage.setItem("quotecraft_auth_token", this.token);
-        sessionStorage.setItem("quotecraft_auth_role", this.role);
-        sessionStorage.setItem("quotecraft_auth_user", this.username);
-        sessionStorage.setItem("quotecraft_auth_display", this.displayName);
+        this.safeSaveAuthSession(this.token, this.role, this.username, this.displayName);
 
-        localStorage.setItem("quotecraft_auth_token", this.token);
-        localStorage.setItem("quotecraft_auth_role", this.role);
-        localStorage.setItem("quotecraft_auth_user", this.username);
-        localStorage.setItem("quotecraft_auth_display", this.displayName);
+        // Sync B2B Admin SSO session for static/cloud hosting too
+        if (this.role === "admin") {
+          try {
+            localStorage.setItem("kehansri_b2b_token", this.token);
+            localStorage.setItem("kehansri_b2b_user", JSON.stringify({
+              role: "admin",
+              username: this.username,
+              displayName: this.displayName,
+              isAdmin: true,
+              isManager: true
+            }));
+          } catch (_) {}
+        }
 
         // Always fetch fresh company config and load user draft
         await this.fetchCompanyConfig();
@@ -405,15 +539,7 @@ class AdminAuthManager {
       this.username = "ADMIN";
       this.displayName = "Administrator";
 
-      sessionStorage.setItem("quotecraft_auth_token", this.token);
-      sessionStorage.setItem("quotecraft_auth_role", "admin");
-      sessionStorage.setItem("quotecraft_auth_user", "ADMIN");
-      sessionStorage.setItem("quotecraft_auth_display", "Administrator");
-
-      localStorage.setItem("quotecraft_auth_token", this.token);
-      localStorage.setItem("quotecraft_auth_role", "admin");
-      localStorage.setItem("quotecraft_auth_user", "ADMIN");
-      localStorage.setItem("quotecraft_auth_display", "Administrator");
+      this.safeSaveAuthSession(this.token, this.role, this.username, this.displayName);
 
       if (typeof state !== "undefined") {
         state.resetToNew();
@@ -430,15 +556,7 @@ class AdminAuthManager {
       this.username = "SALES";
       this.displayName = "Sales Executive";
 
-      sessionStorage.setItem("quotecraft_auth_token", this.token);
-      sessionStorage.setItem("quotecraft_auth_role", "sales");
-      sessionStorage.setItem("quotecraft_auth_user", "SALES");
-      sessionStorage.setItem("quotecraft_auth_display", "Sales Executive");
-
-      localStorage.setItem("quotecraft_auth_token", this.token);
-      localStorage.setItem("quotecraft_auth_role", "sales");
-      localStorage.setItem("quotecraft_auth_user", "SALES");
-      localStorage.setItem("quotecraft_auth_display", "Sales Executive");
+      this.safeSaveAuthSession(this.token, this.role, this.username, this.displayName);
 
       if (typeof state !== "undefined") {
         state.resetToNew();
@@ -447,6 +565,44 @@ class AdminAuthManager {
       this.applyLockStateToUI();
       this.hideAuthGate();
       return { success: true, role: "sales", message: "Welcome to Sales Portal!" };
+    }
+
+    const uClean = rawUser.toUpperCase().replace(/[\s_\-]/g, '');
+    const isB2BExecUser = ['B2BEXEC', 'EXECUTIVE', 'EXEC', 'B2BEXECUTIVE', 'CHINMAY', 'CHINMAYD'].includes(uClean);
+    const isB2BExecPass = ['b2bpass888', 'sales888', 'kehansri888', 'executive888', 'executive123', 'executive', 'b2b888', '123456'].includes(rawPass);
+
+    if (isB2BExecUser && isB2BExecPass) {
+      this.token = "local_b2b_exec_session_" + Date.now();
+      this.role = "b2b_executive";
+      this.username = "b2bexec";
+      this.displayName = "B2B Sales Executive";
+
+      this.safeSaveAuthSession(this.token, this.role, this.username, this.displayName);
+
+      try {
+        localStorage.setItem("kehansri_b2b_token", this.token);
+        localStorage.setItem("kehansri_b2b_user", JSON.stringify({
+          role: "b2b_executive",
+          username: "b2bexec",
+          displayName: "Chinmay Das (B2B Executive)",
+          isAdmin: false,
+          isManager: false
+        }));
+      } catch (_) {
+        try {
+          sessionStorage.setItem("kehansri_b2b_token", this.token);
+          sessionStorage.setItem("kehansri_b2b_user", JSON.stringify({
+            role: "b2b_executive",
+            username: "b2bexec",
+            displayName: "Chinmay Das (B2B Executive)",
+            isAdmin: false,
+            isManager: false
+          }));
+        } catch (__) {}
+      }
+
+      window.location.href = './b2b/';
+      return { success: true, role: "b2b_executive", message: "Redirecting to B2B Commercial Portal..." };
     }
 
     return { success: false, message: "Invalid Username or Password. Please check and try again." };
@@ -721,17 +877,25 @@ class AdminAuthManager {
 
         if (btn) {
           btn.disabled = true;
-          btn.innerHTML = `<span>⌛ Authenticating...</span>`;
+          btn.innerHTML = `<span>Logging in...</span>`;
         }
         if (errMsg) errMsg.style.display = "none";
 
         const res = await this.login(user, pass);
         if (btn) {
           btn.disabled = false;
-          btn.innerHTML = `<span>🚀 Sign In & Open Quotation Workspace</span>`;
+          btn.innerHTML = `<span>Log In</span>`;
         }
 
         if (res.success) {
+          if (this.role === "b2b_manager" || this.role === "b2b_executive" || this.activeGateRole === "b2b") {
+            if (window.quoteApp) window.quoteApp.showToast("Authenticated as B2B Commercial Team! Redirecting...", "info");
+            setTimeout(() => {
+              window.location.href = "b2b/";
+            }, 500);
+            return;
+          }
+
           if (window.quoteApp) {
             window.quoteApp.showToast(res.message || `Welcome, ${this.displayName}!`, "success");
           }
@@ -758,11 +922,41 @@ class AdminAuthManager {
       });
     }
 
-    // Role switcher pills on Auth Gate
+    // Role switcher pills on Auth Gate (3-way)
     const tabSales = document.getElementById("gate-tab-sales");
+    const tabB2b = document.getElementById("gate-tab-b2b");
     const tabAdmin = document.getElementById("gate-tab-admin");
     if (tabSales) tabSales.addEventListener("click", () => this.setGateRoleTab("sales"));
+    if (tabB2b) tabB2b.addEventListener("click", () => this.setGateRoleTab("b2b"));
     if (tabAdmin) tabAdmin.addEventListener("click", () => this.setGateRoleTab("admin"));
+
+    // Quick demo gate chips
+    document.querySelectorAll(".btn-demo-gate-chip").forEach(chip => {
+      chip.addEventListener("click", () => {
+        const u = chip.dataset.user;
+        const p = chip.dataset.pass;
+        const r = chip.dataset.role;
+        const uInp = document.getElementById("inp-gate-user");
+        const pInp = document.getElementById("inp-gate-pass");
+        if (uInp) uInp.value = u;
+        if (pInp) pInp.value = p;
+        if (r) this.setGateRoleTab(r);
+      });
+    });
+
+    // Quick demo modal chips
+    document.querySelectorAll(".btn-demo-modal-chip").forEach(chip => {
+      chip.addEventListener("click", () => {
+        const u = chip.dataset.user;
+        const p = chip.dataset.pass;
+        const r = chip.dataset.role;
+        const uInp = document.getElementById("inp-admin-user");
+        const pInp = document.getElementById("inp-admin-pass");
+        if (uInp) uInp.value = u;
+        if (pInp) pInp.value = p;
+        if (r) this.setModalRoleTab(r);
+      });
+    });
 
     // Bank & Address Quick Save Buttons for Admin
     const btnSaveBankQuick = document.getElementById("btn-save-bank-quick");
@@ -833,6 +1027,15 @@ class AdminAuthManager {
 
         if (res.success) {
           this.closeLoginModal();
+
+          if (this.role === "b2b_manager" || this.role === "b2b_executive" || this.activeModalRole === "b2b") {
+            if (window.quoteApp) window.quoteApp.showToast("Authenticated as B2B Commercial Team! Redirecting...", "info");
+            setTimeout(() => {
+              window.location.href = "b2b/";
+            }, 500);
+            return;
+          }
+
           if (window.quoteApp) {
             window.quoteApp.showToast(res.message || "Login Successful!", "success");
           }
@@ -859,10 +1062,12 @@ class AdminAuthManager {
       });
     }
 
-    // Modal Role Tabs
+    // Modal Role Tabs (3-way)
     const modalTabSales = document.getElementById("tab-auth-sales");
+    const modalTabB2b = document.getElementById("tab-auth-b2b");
     const modalTabAdmin = document.getElementById("tab-auth-admin");
     if (modalTabSales) modalTabSales.addEventListener("click", () => this.setModalRoleTab("sales"));
+    if (modalTabB2b) modalTabB2b.addEventListener("click", () => this.setModalRoleTab("b2b"));
     if (modalTabAdmin) modalTabAdmin.addEventListener("click", () => this.setModalRoleTab("admin"));
 
     // Modal Close Buttons
@@ -882,8 +1087,12 @@ class AdminAuthManager {
         const target = document.getElementById(btn.dataset.target);
         if (target) target.classList.add("active");
 
-        if (btn.dataset.target === "admin-tab-quotes") {
+        if (btn.dataset.target === "admin-tab-unified") {
+          this.loadUnifiedExecutiveDashboard();
+        } else if (btn.dataset.target === "admin-tab-quotes") {
           this.loadAdminQuotesTable();
+        } else if (btn.dataset.target === "admin-tab-b2b") {
+          this.loadB2BData();
         } else if (btn.dataset.target === "admin-tab-users") {
           this.loadUsersTable();
         } else if (btn.dataset.target === "admin-tab-stats") {
@@ -1051,72 +1260,119 @@ create policy "Allow all access to users" on users for all using (true) with che
   }
 
   setGateRoleTab(role) {
+    this.activeGateRole = role;
     const tabSales = document.getElementById("gate-tab-sales");
+    const tabB2b = document.getElementById("gate-tab-b2b");
     const tabAdmin = document.getElementById("gate-tab-admin");
     const hintBox = document.getElementById("gate-hint-box");
     const userInp = document.getElementById("inp-gate-user");
+    const submitBtn = document.getElementById("btn-submit-gate-login");
+
+    const tabs = [tabSales, tabB2b, tabAdmin];
+    tabs.forEach(t => {
+      if (t) {
+        t.classList.remove("active");
+        t.style.background = "transparent";
+        t.style.color = "#94a3b8";
+      }
+    });
 
     if (role === "sales") {
-      if (tabSales) tabSales.classList.add("active");
-      if (tabAdmin) tabAdmin.classList.remove("active");
+      if (tabSales) {
+        tabSales.classList.add("active");
+        tabSales.style.background = "#10b981";
+        tabSales.style.color = "white";
+      }
       if (hintBox) {
         hintBox.innerHTML = `
-          <div><strong>Sales Representative Sign In:</strong></div>
-          <div style="margin-top: 2px;">Please enter your authorized username and password to open the quotation workspace.</div>
+          <div><strong>☀️ B2C Residential Sales Sign In:</strong></div>
+          <div style="margin-top: 2px;">Enter your sales representative credentials to open the rooftop solar quotation workspace.</div>
         `;
       }
+      if (submitBtn) submitBtn.innerHTML = `<span>Log In</span>`;
+    } else if (role === "b2b") {
+      if (tabB2b) {
+        tabB2b.classList.add("active");
+        tabB2b.style.background = "#2563eb";
+        tabB2b.style.color = "white";
+      }
+      if (hintBox) {
+        hintBox.innerHTML = `
+          <div><strong>🏢 B2B Commercial Sign In:</strong></div>
+          <div style="margin-top: 2px;">Enter commercial partner credentials. Successful sign-in opens the dedicated B2B Commercial CRM.</div>
+        `;
+      }
+      if (submitBtn) submitBtn.innerHTML = `<span>Log In</span>`;
     } else {
-      if (tabAdmin) tabAdmin.classList.add("active");
-      if (tabSales) tabSales.classList.remove("active");
+      if (tabAdmin) {
+        tabAdmin.classList.add("active");
+        tabAdmin.style.background = "#a855f7";
+        tabAdmin.style.color = "white";
+      }
       if (hintBox) {
         hintBox.innerHTML = `
-          <div><strong>Administrator Sign In:</strong></div>
-          <div style="margin-top: 2px;">Please enter administrator credentials to unlock master settings.</div>
+          <div><strong>🛡️ Master Administrator Sign In:</strong></div>
+          <div style="margin-top: 2px;">Enter administrator credentials for full dual-portal executive oversight &amp; settings.</div>
         `;
       }
+      if (submitBtn) submitBtn.innerHTML = `<span>Log In</span>`;
     }
     if (userInp) userInp.focus();
   }
 
   setModalRoleTab(role) {
+    this.activeModalRole = role;
     const tabSales = document.getElementById("tab-auth-sales");
+    const tabB2b = document.getElementById("tab-auth-b2b");
     const tabAdmin = document.getElementById("tab-auth-admin");
     const hintBox = document.getElementById("auth-hint-box");
     const submitBtn = document.getElementById("btn-submit-admin-login");
     const userInp = document.getElementById("inp-admin-user");
+
+    const tabs = [tabSales, tabB2b, tabAdmin];
+    tabs.forEach(t => {
+      if (t) {
+        t.style.background = "transparent";
+        t.style.color = "var(--text-secondary)";
+      }
+    });
 
     if (role === "sales") {
       if (tabSales) {
         tabSales.style.background = "#10b981";
         tabSales.style.color = "white";
       }
-      if (tabAdmin) {
-        tabAdmin.style.background = "transparent";
-        tabAdmin.style.color = "var(--text-secondary)";
+      if (hintBox) {
+        hintBox.innerHTML = `
+          <div><strong>☀️ B2C Sales Representative Sign In:</strong></div>
+          <div style="margin-top: 2px;">Residential rooftop solar quotations and proposal builder.</div>
+        `;
+      }
+      if (submitBtn) submitBtn.innerHTML = `<span>Log In</span>`;
+    } else if (role === "b2b") {
+      if (tabB2b) {
+        tabB2b.style.background = "#2563eb";
+        tabB2b.style.color = "white";
       }
       if (hintBox) {
         hintBox.innerHTML = `
-          <div><strong>Sales Representative Sign In:</strong></div>
-          <div style="margin-top: 2px;">Please enter your authorized sales username and password.</div>
+          <div><strong>🏢 B2B Commercial Sign In:</strong></div>
+          <div style="margin-top: 2px;">Commercial dealer pricing, distributor quotes, and Proforma Invoices (PI).</div>
         `;
       }
-      if (submitBtn) submitBtn.innerHTML = `<span>🔓 Sign In</span>`;
+      if (submitBtn) submitBtn.innerHTML = `<span>Log In</span>`;
     } else {
       if (tabAdmin) {
-        tabAdmin.style.background = "#10b981";
+        tabAdmin.style.background = "#a855f7";
         tabAdmin.style.color = "white";
-      }
-      if (tabSales) {
-        tabSales.style.background = "transparent";
-        tabSales.style.color = "var(--text-secondary)";
       }
       if (hintBox) {
         hintBox.innerHTML = `
-          <div><strong>Administrator Sign In:</strong></div>
-          <div style="margin-top: 2px;">Please enter administrator credentials to unlock master settings.</div>
+          <div><strong>🛡️ Master Administrator Sign In:</strong></div>
+          <div style="margin-top: 2px;">Dual access across both B2C &amp; B2B divisions, plus full user management.</div>
         `;
       }
-      if (submitBtn) submitBtn.innerHTML = `<span>🛡️ Unlock Admin Portal</span>`;
+      if (submitBtn) submitBtn.innerHTML = `<span>Log In</span>`;
     }
     if (userInp) userInp.focus();
   }
@@ -1151,23 +1407,22 @@ create policy "Allow all access to users" on users for all using (true) with che
     if (!modal) return;
     modal.classList.add("active");
 
-    if (targetTab) {
-      const tabTargetId = targetTab.startsWith("admin-tab-") ? targetTab : `admin-tab-${targetTab}`;
-      document.querySelectorAll(".admin-tab-btn").forEach(b => {
-        if (b.dataset.target === tabTargetId) {
-          b.classList.add("active");
-        } else {
-          b.classList.remove("active");
-        }
-      });
-      document.querySelectorAll(".admin-tab-pane").forEach(p => {
-        if (p.id === tabTargetId) {
-          p.classList.add("active");
-        } else {
-          p.classList.remove("active");
-        }
-      });
-    }
+    const effectiveTab = targetTab || "admin-tab-unified";
+    const tabTargetId = effectiveTab.startsWith("admin-tab-") ? effectiveTab : `admin-tab-${effectiveTab}`;
+    document.querySelectorAll(".admin-tab-btn").forEach(b => {
+      if (b.dataset.target === tabTargetId) {
+        b.classList.add("active");
+      } else {
+        b.classList.remove("active");
+      }
+    });
+    document.querySelectorAll(".admin-tab-pane").forEach(p => {
+      if (p.id === tabTargetId) {
+        p.classList.add("active");
+      } else {
+        p.classList.remove("active");
+      }
+    });
 
     try {
       this.populateMasterConfigForm();
@@ -1189,10 +1444,23 @@ create policy "Allow all access to users" on users for all using (true) with che
       console.warn("fetchMasterSalesReps error:", e);
     }
 
+    // Load Unified Executive Hub data (both B2C and B2B in one place)
+    try {
+      await this.loadUnifiedExecutiveDashboard();
+    } catch (e) {
+      console.warn("loadUnifiedExecutiveDashboard error:", e);
+    }
+
     try {
       await this.loadAdminQuotesTable();
     } catch (e) {
       console.warn("loadAdminQuotesTable error:", e);
+    }
+
+    try {
+      await this.loadB2BData();
+    } catch (e) {
+      console.warn("loadB2BData error:", e);
     }
 
     try {
@@ -1274,6 +1542,161 @@ create policy "Allow all access to users" on users for all using (true) with che
     set("adm-company-email", cfg.company_email || cfg.companyEmail || b.email || "sales@kehansrisolar.com");
     set("adm-company-phone", cfg.company_phone || cfg.companyPhone || b.phone || "+91 9493858086");
     set("adm-company-addr", cfg.company_address || cfg.companyAddress || b.address || "Plot 42, Silicon Valley, Hyderabad, Telangana: 500081");
+
+    // Company Template Logo
+    if (cfg.company_logo) {
+      this.customTemplateLogo = cfg.company_logo;
+      const preview = document.getElementById("b2c-adm-logo-preview");
+      if (preview) preview.src = cfg.company_logo;
+      const badge = document.getElementById("b2c-logo-badge");
+      if (badge) {
+        badge.textContent = "Custom Logo Active";
+        badge.style.color = "#a78bfa";
+        badge.style.background = "rgba(168, 85, 247, 0.2)";
+      }
+    }
+
+    // Additional Dynamic Bank Accounts
+    if (Array.isArray(cfg.bank_accounts) && cfg.bank_accounts.length > 2) {
+      this.extraBankAccounts = JSON.parse(JSON.stringify(cfg.bank_accounts.slice(2)));
+      this.renderExtraBankAccounts();
+    }
+  }
+
+  selectTemplateBrand(brandKey) {
+    this.selectedTemplateBrand = brandKey;
+    const preview = document.getElementById("b2c-adm-logo-preview");
+    const badge = document.getElementById("b2c-logo-badge");
+    if (brandKey === 'kenergy') {
+      if (preview) preview.src = "assets/kehansri-logo.png";
+      if (badge) {
+        badge.textContent = "⚡ K Energy Logo Active";
+        badge.style.color = "#f59e0b";
+        badge.style.background = "rgba(245, 158, 11, 0.2)";
+      }
+      this.customTemplateLogo = "assets/kehansri-logo.png";
+    } else if (brandKey === 'custom') {
+      if (badge) {
+        badge.textContent = "🖼️ Custom Logo Active";
+        badge.style.color = "#a78bfa";
+        badge.style.background = "rgba(168, 85, 247, 0.2)";
+      }
+    } else {
+      if (preview) preview.src = "assets/kehansri-solar-logo.png";
+      if (badge) {
+        badge.textContent = "☀️ KehanSri Solar Active";
+        badge.style.color = "#93c5fd";
+        badge.style.background = "rgba(59, 130, 246, 0.2)";
+      }
+      this.customTemplateLogo = null;
+    }
+    if (window.quoteApp) window.quoteApp.showToast(`Template logo switched to: ${brandKey}`, 'info');
+  }
+
+  handleLogoUpload(file) {
+    if (!file || !file.type.startsWith("image/")) {
+      if (window.quoteApp) window.quoteApp.showToast("Please choose a valid image file (PNG, JPG, SVG)", "warning");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      this.customTemplateLogo = e.target.result;
+      this.selectedTemplateBrand = 'custom';
+      const preview = document.getElementById("b2c-adm-logo-preview");
+      if (preview) preview.src = this.customTemplateLogo;
+      const badge = document.getElementById("b2c-logo-badge");
+      if (badge) {
+        badge.textContent = "🖼️ Custom Logo Uploaded";
+        badge.style.color = "#a78bfa";
+        badge.style.background = "rgba(168, 85, 247, 0.2)";
+      }
+      if (window.quoteApp) window.quoteApp.showToast("Logo uploaded! Click 'Save All Bank Accounts & Company Configuration' to apply.", "success");
+    };
+    reader.readAsDataURL(file);
+  }
+
+  resetLogoToDefault() {
+    this.customTemplateLogo = null;
+    this.selectTemplateBrand('kehansri');
+    if (window.quoteApp) window.quoteApp.showToast("Reset to KehanSri Solar standard logo.", "info");
+  }
+
+  addExtraBankAccount(initialData = {}) {
+    if (!this.extraBankAccounts) this.extraBankAccounts = [];
+    const newIdx = this.extraBankAccounts.length + 3;
+    this.extraBankAccounts.push({
+      id: initialData.id || `bank_${newIdx}`,
+      label: initialData.label || `Bank Account #${newIdx}`,
+      bank_name: initialData.bank_name || '',
+      account_name: initialData.account_name || 'KehanSri Solar',
+      account_number: initialData.account_number || '',
+      ifsc_code: initialData.ifsc_code || '',
+      branch_address: initialData.branch_address || ''
+    });
+    this.renderExtraBankAccounts();
+    if (window.quoteApp) window.quoteApp.showToast(`➕ Added Bank Account #${newIdx}`, 'info');
+  }
+
+  removeExtraBankAccount(idx) {
+    if (!this.extraBankAccounts) return;
+    this.extraBankAccounts.splice(idx, 1);
+    this.renderExtraBankAccounts();
+    if (window.quoteApp) window.quoteApp.showToast('Bank account removed. Remember to save changes.', 'info');
+  }
+
+  renderExtraBankAccounts() {
+    const container = document.getElementById("b2c-extra-bank-accounts");
+    if (!container) return;
+    if (!this.extraBankAccounts || this.extraBankAccounts.length === 0) {
+      container.innerHTML = "";
+      return;
+    }
+
+    container.innerHTML = this.extraBankAccounts.map((acc, idx) => {
+      const bankNum = idx + 3;
+      return `
+        <div class="b2c-extra-bank-card" data-idx="${idx}" style="background: var(--bg-tertiary); border: 1px solid rgba(168, 85, 247, 0.35); border-radius: var(--radius-lg); padding: 1.15rem; margin-bottom: 0.75rem;">
+          <div style="font-size: 0.92rem; font-weight: 800; color: #c084fc; margin-bottom: 0.75rem; display: flex; align-items: center; justify-content: space-between;">
+            <span>🏦 Bank Account ${bankNum} (Additional Account)</span>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="window.adminAuth.removeExtraBankAccount(${idx})" style="color: #f87171; border-color: rgba(239, 68, 68, 0.3); padding: 2px 8px; font-size: 0.72rem;">
+              🗑️ Remove
+            </button>
+          </div>
+
+          <div class="form-group" style="margin-bottom: 0.75rem;">
+            <label class="form-label">Bank ${bankNum} Display Label / Nickname *</label>
+            <input type="text" class="form-control inp-extra-label" value="${acc.label || ''}" placeholder="e.g. Bank Account #${bankNum}" required>
+          </div>
+
+          <div class="grid-2">
+            <div class="form-group">
+              <label class="form-label">Bank Name *</label>
+              <input type="text" class="form-control inp-extra-bank-name" value="${acc.bank_name || ''}" placeholder="e.g. STATE BANK OF INDIA" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Account Holder Name *</label>
+              <input type="text" class="form-control inp-extra-acc-name" value="${acc.account_name || ''}" placeholder="e.g. KehanSri Solar" required>
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin-top: 0.5rem;">
+            <div class="form-group">
+              <label class="form-label" style="color: #38bdf8; font-weight: 700;">Bank Account Number * (Editable)</label>
+              <input type="text" class="form-control inp-extra-acc-num" value="${acc.account_number || ''}" placeholder="e.g. 620011223344" required style="font-family: monospace; font-weight: 700; letter-spacing: 0.5px;">
+            </div>
+            <div class="form-group">
+              <label class="form-label">IFSC Code *</label>
+              <input type="text" class="form-control inp-extra-ifsc" value="${acc.ifsc_code || ''}" placeholder="e.g. SBIN0001234" required>
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-top: 0.5rem; margin-bottom: 0;">
+            <label class="form-label">Branch Address *</label>
+            <input type="text" class="form-control inp-extra-branch" value="${acc.branch_address || ''}" placeholder="e.g. Financial District Branch, Hyderabad" required>
+          </div>
+        </div>
+      `;
+    }).join('');
   }
 
   populateCloudConfigForm() {
@@ -1322,6 +1745,46 @@ create policy "Allow all access to users" on users for all using (true) with che
       companyAddress: get("adm-company-addr")
     };
 
+    // Gather extra dynamic bank accounts
+    const extraCards = document.querySelectorAll(".b2c-extra-bank-card");
+    const extraList = [];
+    extraCards.forEach((card, idx) => {
+      const getVal = (cls) => card.querySelector("." + cls)?.value?.trim() || "";
+      extraList.push({
+        id: `bank_${idx + 3}`,
+        label: getVal("inp-extra-label") || `Bank Account #${idx + 3}`,
+        bank_name: getVal("inp-extra-bank-name"),
+        account_name: getVal("inp-extra-acc-name"),
+        account_number: getVal("inp-extra-acc-num"),
+        ifsc_code: getVal("inp-extra-ifsc"),
+        branch_address: getVal("inp-extra-branch")
+      });
+    });
+
+    const b1 = {
+      id: "bank_1",
+      label: payload.bankLabel,
+      bank_name: payload.bankName,
+      account_name: payload.accountName,
+      account_number: payload.accountNumber,
+      ifsc_code: payload.routingOrIfsc,
+      branch_address: payload.branchAddress
+    };
+    const b2 = {
+      id: "bank_2",
+      label: payload.bank2Label,
+      bank_name: payload.bank2Name,
+      account_name: payload.bank2AccountName,
+      account_number: payload.bank2AccountNumber,
+      ifsc_code: payload.bank2RoutingOrIfsc,
+      branch_address: payload.bank2BranchAddress
+    };
+
+    payload.bank_accounts = [b1, b2, ...extraList];
+    if (this.customTemplateLogo !== undefined) {
+      payload.company_logo = this.customTemplateLogo;
+    }
+
     const newAdminPass = get("adm-new-pass");
     const newSalesPass = get("adm-new-sales-pass");
     if (newAdminPass) payload.newAdminPassword = newAdminPass;
@@ -1350,7 +1813,7 @@ create policy "Allow all access to users" on users for all using (true) with che
     } finally {
       if (btn) {
         btn.disabled = false;
-        btn.innerHTML = `<span>💾 Save Master Bank (1 &amp; 2) &amp; Company Configuration</span>`;
+        btn.innerHTML = `<span>💾 Save All Bank Accounts &amp; Company Configuration</span>`;
       }
     }
   }
@@ -2530,9 +2993,14 @@ create policy "Allow all access to users" on users for all using (true) with che
 
     tableBody.innerHTML = users.map(u => {
       const isMasterAdmin = (u.username && u.username.toUpperCase() === "ADMIN") || u.role === "admin";
-      const roleBadge = isMasterAdmin
-        ? `<span class="badge" style="background: rgba(16, 185, 129, 0.2); color: #10b981; font-weight:700;">🛡️ Administrator</span>`
-        : `<span class="badge" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; font-weight:700;">👤 Sales Staff</span>`;
+      let roleBadge = `<span class="badge" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; font-weight:700;">☀️ B2C Sales Rep</span>`;
+      if (isMasterAdmin) {
+        roleBadge = `<span class="badge" style="background: rgba(168, 85, 247, 0.2); color: #c084fc; font-weight:700;">👑 Administrator (Dual)</span>`;
+      } else if (u.role === "b2b_manager") {
+        roleBadge = `<span class="badge" style="background: rgba(59, 130, 246, 0.2); color: #60a5fa; font-weight:700;">🏢 B2B Manager</span>`;
+      } else if (u.role === "b2b_executive") {
+        roleBadge = `<span class="badge" style="background: rgba(52, 211, 153, 0.2); color: #34d399; font-weight:700;">💼 B2B Sales Exec</span>`;
+      }
 
       const createdStr = u.created_at ? new Date(u.created_at).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "Active";
       const phoneDisplay = u.phone || "—";
@@ -2716,6 +3184,9 @@ create policy "Allow all access to users" on users for all using (true) with che
     const phone = (phoneInp?.value || "").trim();
     const email = (emailInp?.value || "").trim();
 
+    const roleInp = document.getElementById("new-user-role");
+    const role = (roleInp?.value || "sales").trim().toLowerCase();
+
     if (!username || username.length < 3) {
       if (window.quoteApp) window.quoteApp.showToast("Username must be at least 3 characters long.", "error");
       return;
@@ -2737,12 +3208,12 @@ create policy "Allow all access to users" on users for all using (true) with che
         password,
         phone,
         email,
-        role: "sales"
+        role: role || "sales"
       }, this.token);
 
       if (res.success) {
         if (window.quoteApp) {
-          window.quoteApp.showToast(res.message || `Sales account '${username}' created successfully!`, "success");
+          window.quoteApp.showToast(res.message || `Account '${username}' created successfully!`, "success");
         }
         if (formEl) formEl.reset();
         await this.fetchMasterSalesReps();
@@ -2953,6 +3424,1345 @@ create policy "Allow all access to users" on users for all using (true) with che
       }
     } catch (e) {
       console.warn("syncQuoteToBackend error:", e);
+    }
+  }
+
+  switchToTab(tabId) {
+    const targetId = tabId.startsWith("admin-tab-") ? tabId : `admin-tab-${tabId}`;
+    const btn = document.querySelector(`.admin-tab-btn[data-target="${targetId}"]`);
+    if (btn) btn.click();
+  }
+
+  // =========================================================================
+  // UNIFIED EXECUTIVE HUB (B2C & B2B AT ONE PLACE)
+  // =========================================================================
+
+  isLocalServerHost() {
+    const h = window.location.hostname;
+    return h === "localhost" || h === "127.0.0.1";
+  }
+
+  async fetchB2BCollectionsFromSupabase() {
+    if (!window.cloudDb || !window.cloudDb.isCloudConfigured()) return null;
+    const baseUrl = window.cloudDb.cloudUrl;
+    const headers = window.cloudDb.getSupabaseHeaders();
+
+    const safeGet = async (query) => {
+      try {
+        const resp = await fetch(`${baseUrl}/rest/v1/${query}`, { headers });
+        if (!resp.ok) return [];
+        const data = await resp.json();
+        return Array.isArray(data) ? data : [];
+      } catch (_) {
+        return [];
+      }
+    };
+
+    const [quotesRaw, pisRaw, dealersRaw] = await Promise.all([
+      safeGet("b2b_quotations?select=*&order=created_at.desc&limit=500"),
+      safeGet("b2b_proforma_invoices?select=*&order=created_at.desc&limit=500"),
+      safeGet("b2b_dealers?is_active=eq.1&order=company_name.asc")
+    ]);
+
+    const quotes = quotesRaw.filter(r => !r.is_deleted);
+    const pis = pisRaw.filter(r => !r.is_deleted);
+    const dealers = dealersRaw;
+
+    const totalPipelineValue = quotes.reduce((s, q) => s + Number(q.total_amount || 0), 0);
+    const totalPIValue = pis.reduce((s, p) => s + Number(p.total_amount || 0), 0);
+
+    return {
+      quotes,
+      pis,
+      dealers,
+      stats: {
+        totalQuotes: quotes.length,
+        totalPipelineValue: Math.round(totalPipelineValue * 100) / 100,
+        totalPIs: pis.length,
+        totalPIValue: Math.round(totalPIValue * 100) / 100,
+        activeDealers: dealers.length
+      }
+    };
+  }
+
+  async loadUnifiedExecutiveDashboard() {
+    let data = null;
+    if (this.isLocalServerHost()) {
+      try {
+        const resp = await fetch(this.getApiBase() + "/api/admin/unified-stats", {
+          headers: this.token ? { "Authorization": `Bearer ${this.token}` } : {}
+        });
+        if (resp.ok) {
+          const json = await resp.json();
+          if (json.success) data = json;
+        }
+      } catch (e) {
+        console.warn("Unified stats fetch error:", e);
+      }
+    }
+
+    if (!data) {
+      // Cloud Supabase Unified Stats (Vercel / Netlify / GitHub Pages)
+      let b2cQuotes = [];
+      if (window.cloudDb) {
+        try {
+          const b2cRes = await window.cloudDb.fetchAllQuotes("", this.token);
+          b2cQuotes = (b2cRes && b2cRes.quotes) || window.cloudDb.getLocalQuotes() || [];
+        } catch (_) {
+          b2cQuotes = window.cloudDb.getLocalQuotes() || [];
+        }
+      }
+
+      const b2bData = await this.fetchB2BCollectionsFromSupabase();
+      const b2bQuotes = (b2bData && b2bData.quotes) || [];
+      const b2bPIs = (b2bData && b2bData.pis) || [];
+      const b2bStats = (b2bData && b2bData.stats) || {
+        totalQuotes: 0,
+        totalPipelineValue: 0,
+        totalPIs: 0,
+        totalPIValue: 0,
+        activeDealers: 0
+      };
+
+      const b2cRev = b2cQuotes.reduce((a, q) => a + Number(q.total_cost || 0), 0);
+      const b2cNet = b2cQuotes.reduce((a, q) => a + Number(q.net_cost || q.total_cost || 0), 0);
+      const b2cKw = b2cQuotes.reduce((a, q) => a + Number(q.kw_capacity || 0), 0);
+      const b2bRev = Number(b2bStats.totalPipelineValue || 0);
+      const totalRev = b2cRev + b2bRev;
+
+      const timeline = [
+        ...b2cQuotes.slice(0, 10).map(q => ({
+          id: q.id,
+          number: q.quote_number,
+          title: q.client_name,
+          subtitle: `${q.kw_capacity || 0} kW Solar — ${q.client_address || 'Residential'}`,
+          amount: Number(q.total_cost || 0),
+          type: "b2c",
+          badge: "☀️ B2C Residential",
+          creator: q.sales_rep || "Direct",
+          date: q.created_at,
+          status: "Generated"
+        })),
+        ...b2bQuotes.slice(0, 10).map(q => ({
+          id: q.id,
+          number: q.quote_number,
+          title: q.dealer_name,
+          subtitle: `Commercial Quote (${q.state || 'Telangana'})`,
+          amount: Number(q.total_amount || 0),
+          type: "b2b_quote",
+          badge: "🏢 B2B Commercial",
+          creator: q.created_by || "B2B Team",
+          date: q.created_at,
+          status: q.status || "Draft"
+        })),
+        ...b2bPIs.slice(0, 10).map(p => ({
+          id: p.id,
+          number: p.pi_number,
+          title: p.dealer_name,
+          subtitle: `Proforma Invoice — ${p.bank_name || 'Bank'}`,
+          amount: Number(p.total_amount || 0),
+          type: "b2b_pi",
+          badge: "📑 Proforma Invoice",
+          creator: p.created_by || "B2B Team",
+          date: p.created_at,
+          status: p.status || "Issued"
+        }))
+      ].sort((a, b) => String(b.date || "").localeCompare(String(a.date || ""))).slice(0, 20);
+
+      data = {
+        unified: {
+          totalRevenue: Math.round(totalRev * 100) / 100,
+          totalQuotes: b2cQuotes.length + b2bQuotes.length,
+          b2cRevenue: Math.round(b2cRev * 100) / 100,
+          b2bRevenue: Math.round(b2bRev * 100) / 100,
+          b2cShare: totalRev > 0 ? Math.round((b2cRev / totalRev) * 1000) / 10 : (b2cQuotes.length ? 100 : 0),
+          b2bShare: totalRev > 0 ? Math.round((b2bRev / totalRev) * 1000) / 10 : 0,
+          b2bPiValue: b2bStats.totalPIValue || 0,
+          totalDealers: b2bStats.activeDealers || 0
+        },
+        b2c: {
+          totalQuotes: b2cQuotes.length,
+          totalKw: Math.round(b2cKw * 10) / 10,
+          totalRevenue: Math.round(b2cRev * 100) / 100,
+          totalNetRevenue: Math.round(b2cNet * 100) / 100,
+          totalSubsidy: Math.round(Math.max(0, b2cRev - b2cNet) * 100) / 100,
+          avgKw: b2cQuotes.length ? (b2cKw / b2cQuotes.length).toFixed(1) : 0,
+          salesReps: []
+        },
+        b2b: b2bStats,
+        timeline
+      };
+    }
+
+    this.cachedUnifiedData = data;
+    this.cachedUnifiedTimeline = data.timeline || [];
+
+    // 1. Fill Executive KPI Cards
+    const u = data.unified || {};
+    const b2c = data.b2c || {};
+    const b2b = data.b2b || {};
+
+    const formatInr = (n) => "₹" + Math.round(Number(n || 0)).toLocaleString("en-IN");
+
+    const setEl = (id, text) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = text;
+    };
+
+    setEl("unified-stat-total-rev", formatInr(u.totalRevenue));
+    setEl("unified-stat-b2c-split", `☀️ B2C: ${formatInr(u.b2cRevenue)} (${u.b2cShare || 0}%)`);
+    setEl("unified-stat-b2b-split", `🏢 B2B: ${formatInr(u.b2bRevenue)} (${u.b2bShare || 0}%)`);
+
+    setEl("unified-stat-total-quotes", `${u.totalQuotes || 0} Quotes`);
+    setEl("unified-stat-b2c-count", `☀️ ${b2c.totalQuotes || 0} Residential`);
+    setEl("unified-stat-b2b-count", `🏢 ${b2b.totalQuotes || 0} Commercial`);
+
+    setEl("unified-stat-b2c-kw", `${b2c.totalKw || 0} kW`);
+    setEl("unified-stat-b2c-subsidy", `${formatInr(b2c.totalSubsidy)} Subsidies`);
+    setEl("unified-stat-b2c-avg", `Avg ${b2c.avgKw || 0} kW/site`);
+
+    setEl("unified-stat-b2b-pi-val", formatInr(u.b2bPiValue || b2b.totalPIValue));
+    setEl("unified-stat-b2b-pis", `${b2b.totalPIs || 0} Proforma Invoices`);
+    setEl("unified-stat-b2b-dealers", `${b2b.activeDealers || 0} Dealers`);
+
+    // 2. Proportional Bar
+    const meterB2c = document.getElementById("unified-meter-b2c");
+    const meterB2b = document.getElementById("unified-meter-b2b");
+    const labelB2c = document.getElementById("unified-meter-label-b2c");
+    const labelB2b = document.getElementById("unified-meter-label-b2b");
+
+    const b2cShare = u.b2cShare !== undefined ? u.b2cShare : 50;
+    const b2bShare = u.b2bShare !== undefined ? u.b2bShare : 50;
+
+    if (meterB2c) meterB2c.style.width = `${Math.max(5, Math.min(95, b2cShare))}%`;
+    if (meterB2b) meterB2b.style.width = `${Math.max(5, Math.min(95, b2bShare))}%`;
+
+    if (labelB2c) labelB2c.textContent = `${formatInr(u.b2cRevenue)} (${b2cShare}%) • ${b2c.totalQuotes || 0} Proposals • ${b2c.totalKw || 0} kW`;
+    if (labelB2b) labelB2b.textContent = `${formatInr(u.b2bRevenue)} (${b2bShare}%) • ${b2b.totalPIs || 0} PIs Issued • ${b2b.activeDealers || 0} Dealers`;
+
+    // 3. Render Timeline Table
+    this.renderUnifiedTimeline(this.cachedUnifiedTimeline);
+  }
+
+  filterUnifiedTimeline(filterType) {
+    document.querySelectorAll("#unified-filter-pills .btn-preset").forEach(btn => {
+      if (btn.dataset.unifiedFilter === filterType) btn.classList.add("active");
+      else btn.classList.remove("active");
+    });
+
+    const all = this.cachedUnifiedTimeline || [];
+    if (filterType === "all") {
+      this.renderUnifiedTimeline(all);
+    } else {
+      const filtered = all.filter(item => {
+        if (filterType === "b2c") return item.type === "b2c";
+        if (filterType === "b2b_quote") return item.type === "b2b_quote";
+        if (filterType === "b2b_pi") return item.type === "b2b_pi";
+        return true;
+      });
+      this.renderUnifiedTimeline(filtered);
+    }
+  }
+
+  renderUnifiedTimeline(items) {
+    const tbody = document.getElementById("unified-timeline-table-body");
+    if (!tbody) return;
+
+    if (!items || items.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding: 25px; color: var(--text-muted);">No activity records found matching this filter.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = items.map(item => {
+      let badgeClass = "badge-b2c";
+      let icon = "☀️";
+      let badgeLabel = "B2C Residential";
+      let actionBtn = "";
+
+      if (item.type === "b2b_pi") {
+        badgeClass = "badge-pi";
+        icon = "📑";
+        badgeLabel = "Proforma Invoice";
+        actionBtn = `
+          <a href="b2b/#pi-list" target="_blank" class="btn btn-secondary btn-sm" style="font-size:0.75rem; padding: 3px 8px; color: #c084fc; border-color: rgba(168,85,247,0.4);" title="View PI in B2B CRM">
+            👁️ Open PI
+          </a>
+        `;
+      } else if (item.type === "b2b_quote") {
+        badgeClass = "badge-b2b";
+        icon = "🏢";
+        badgeLabel = "B2B Commercial";
+        actionBtn = `
+          <a href="b2b/#quotes-list" target="_blank" class="btn btn-secondary btn-sm" style="font-size:0.75rem; padding: 3px 8px; color: #60a5fa; border-color: rgba(59,130,246,0.4);" title="View in B2B CRM">
+            👁️ Open Quote
+          </a>
+        `;
+      } else {
+        actionBtn = `
+          <button type="button" class="btn btn-secondary btn-sm" style="font-size:0.75rem; padding: 3px 8px; color: #10b981; border-color: rgba(16,185,129,0.4);" onclick="window.adminAuth.loadQuoteIntoWorkspace('${item.id}')" title="Load into Proposal Workspace">
+            ✏️ Load Quote
+          </button>
+        `;
+      }
+
+      const formattedAmt = "₹" + Math.round(Number(item.amount || 0)).toLocaleString("en-IN");
+      const dateStr = item.date ? this.formatDateDisplay(item.date) : "—";
+
+      return `
+        <tr>
+          <td><span class="${badgeClass}">${icon} ${badgeLabel}</span></td>
+          <td><strong style="font-family: monospace; color: var(--text-main); font-size: 0.8rem;">${this.escape(item.number || item.id)}</strong></td>
+          <td><div style="font-weight: 700; color: var(--text-primary);">${this.escape(item.title || "Direct Customer")}</div></td>
+          <td><div style="font-size: 0.74rem; color: var(--text-secondary); max-width: 280px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${this.escape(item.subtitle || "—")}</div></td>
+          <td><span style="font-weight: 800; color: #10b981; font-size: 0.85rem;">${formattedAmt}</span></td>
+          <td><span style="font-size: 0.75rem; color: var(--text-main); font-weight: 600;">${this.escape(item.creator || "Direct")}</span></td>
+          <td style="font-size: 0.75rem; color: var(--text-muted);">${dateStr}</td>
+          <td><span class="badge" style="background: rgba(255,255,255,0.06); color: var(--text-main); font-size: 0.72rem; font-weight: 700;">${this.escape(item.status || "Active")}</span></td>
+          <td style="text-align: right;">${actionBtn}</td>
+        </tr>
+      `;
+    }).join("");
+  }
+
+  // =========================================================================
+  // B2B COMMERCIAL DASHBOARD MODULE
+  // =========================================================================
+
+  async loadB2BData() {
+    this.b2bSubView = this.b2bSubView || "quotes";
+    this.cachedB2BQuotes = [];
+    this.cachedB2BPIs = [];
+    this.cachedB2BDealers = [];
+
+    const formatInr = (n) => "₹" + Math.round(Number(n || 0)).toLocaleString("en-IN");
+    const setEl = (id, text) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = text;
+    };
+
+    const token = this.token;
+    const headers = token ? { "Authorization": `Bearer ${token}` } : {};
+    let loadedFromServer = false;
+
+    if (this.isLocalServerHost()) {
+      try {
+        const statResp = await fetch(this.getApiBase() + "/api/b2b/stats", { headers });
+        if (statResp.ok) {
+          const json = await statResp.json();
+          if (json.success && json.stats) {
+            const s = json.stats;
+            setEl("b2b-admin-stat-pipeline", formatInr(s.totalPipelineValue));
+            setEl("b2b-admin-stat-quotes-cnt", `${s.totalQuotes || 0} Quotes Active`);
+            setEl("b2b-admin-stat-pi-val", formatInr(s.totalPIValue));
+            setEl("b2b-admin-stat-pi-cnt", `${s.totalPIs || 0} PIs Generated`);
+            setEl("b2b-admin-stat-dealers", `${s.activeDealers || 0} Dealers`);
+            loadedFromServer = true;
+          }
+        }
+      } catch (e) {
+        console.warn("B2B stats fetch error:", e);
+      }
+
+      if (loadedFromServer) {
+        try {
+          const qResp = await fetch(this.getApiBase() + "/api/b2b/quotes", { headers });
+          if (qResp.ok) {
+            const json = await qResp.json();
+            if (json.success && json.quotes) this.cachedB2BQuotes = json.quotes;
+          }
+        } catch (e) {
+          console.warn("B2B quotes fetch error:", e);
+        }
+
+        try {
+          const piResp = await fetch(this.getApiBase() + "/api/b2b/proforma", { headers });
+          if (piResp.ok) {
+            const json = await piResp.json();
+            if (json.success && json.invoices) this.cachedB2BPIs = json.invoices;
+          }
+        } catch (e) {
+          console.warn("B2B proforma fetch error:", e);
+        }
+
+        try {
+          const dlrResp = await fetch(this.getApiBase() + "/api/b2b/dealers", { headers });
+          if (dlrResp.ok) {
+            const json = await dlrResp.json();
+            if (json.success && json.dealers) this.cachedB2BDealers = json.dealers;
+          }
+        } catch (e) {
+          console.warn("B2B dealers fetch error:", e);
+        }
+      }
+    }
+
+    if (!loadedFromServer) {
+      const sbData = await this.fetchB2BCollectionsFromSupabase();
+      if (sbData) {
+        this.cachedB2BQuotes = sbData.quotes;
+        this.cachedB2BPIs = sbData.pis;
+        this.cachedB2BDealers = sbData.dealers;
+        const s = sbData.stats;
+        setEl("b2b-admin-stat-pipeline", formatInr(s.totalPipelineValue));
+        setEl("b2b-admin-stat-quotes-cnt", `${s.totalQuotes || 0} Quotes Active`);
+        setEl("b2b-admin-stat-pi-val", formatInr(s.totalPIValue));
+        setEl("b2b-admin-stat-pi-cnt", `${s.totalPIs || 0} PIs Generated`);
+        setEl("b2b-admin-stat-dealers", `${s.activeDealers || 0} Dealers`);
+      }
+    }
+
+    this.renderB2BTable();
+  }
+
+  setB2BSubView(view) {
+    this.b2bSubView = view;
+    document.querySelectorAll("#b2b-admin-subtab-group .btn-preset").forEach(btn => {
+      if (btn.dataset.b2bView === view) btn.classList.add("active");
+      else btn.classList.remove("active");
+    });
+    this.renderB2BTable();
+  }
+
+  setB2BDatePreset(preset) {
+    this.b2bFilters.preset = preset;
+    document.querySelectorAll("#b2b-date-preset-buttons .btn-preset").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.preset === preset);
+    });
+
+    const now = new Date();
+    const toYmd = (d) => {
+      const year = d.getFullYear();
+      const month = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${year}-${month}-${day}`;
+    };
+
+    const fromInput = document.getElementById("inp-b2b-filter-date-from");
+    const toInput = document.getElementById("inp-b2b-filter-date-to");
+
+    if (preset === "all") {
+      this.b2bFilters.startDate = "";
+      this.b2bFilters.endDate = "";
+      if (fromInput) fromInput.value = "";
+      if (toInput) toInput.value = "";
+    } else if (preset === "today") {
+      const todayStr = toYmd(now);
+      this.b2bFilters.startDate = todayStr;
+      this.b2bFilters.endDate = todayStr;
+      if (fromInput) fromInput.value = todayStr;
+      if (toInput) toInput.value = todayStr;
+    } else if (preset === "yesterday") {
+      const yest = new Date(now);
+      yest.setDate(yest.getDate() - 1);
+      const yestStr = toYmd(yest);
+      this.b2bFilters.startDate = yestStr;
+      this.b2bFilters.endDate = yestStr;
+      if (fromInput) fromInput.value = yestStr;
+      if (toInput) toInput.value = yestStr;
+    } else if (preset === "last7") {
+      const past7 = new Date(now);
+      past7.setDate(past7.getDate() - 6);
+      this.b2bFilters.startDate = toYmd(past7);
+      this.b2bFilters.endDate = toYmd(now);
+      if (fromInput) fromInput.value = this.b2bFilters.startDate;
+      if (toInput) toInput.value = this.b2bFilters.endDate;
+    } else if (preset === "thisMonth") {
+      const firstOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+      this.b2bFilters.startDate = toYmd(firstOfMonth);
+      this.b2bFilters.endDate = toYmd(now);
+      if (fromInput) fromInput.value = this.b2bFilters.startDate;
+      if (toInput) toInput.value = this.b2bFilters.endDate;
+    } else if (preset === "custom") {
+      if (fromInput) this.b2bFilters.startDate = fromInput.value || "";
+      if (toInput) this.b2bFilters.endDate = toInput.value || "";
+    }
+
+    this.renderB2BTable();
+  }
+
+  handleB2BCustomDateChange() {
+    const fromInput = document.getElementById("inp-b2b-filter-date-from");
+    const toInput = document.getElementById("inp-b2b-filter-date-to");
+
+    this.b2bFilters.startDate = fromInput ? fromInput.value : "";
+    this.b2bFilters.endDate = toInput ? toInput.value : "";
+    this.b2bFilters.preset = "custom";
+
+    document.querySelectorAll("#b2b-date-preset-buttons .btn-preset").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.preset === "custom");
+    });
+
+    this.renderB2BTable();
+  }
+
+  handleB2BCreatorFilter(creator) {
+    this.b2bFilters.creator = creator || "all";
+    this.renderB2BTable();
+  }
+
+  handleB2BSearch(query) {
+    this.b2bFilters.search = (query || "").toLowerCase();
+    this.renderB2BTable();
+  }
+
+  handleB2BStatusFilter(status) {
+    this.b2bFilters.status = status || "all";
+    this.renderB2BTable();
+  }
+
+  resetB2BFilters() {
+    this.b2bFilters = {
+      preset: "all",
+      startDate: "",
+      endDate: "",
+      creator: "all",
+      status: "all",
+      search: ""
+    };
+    const sInput = document.getElementById("inp-search-b2b");
+    const fInput = document.getElementById("inp-b2b-filter-date-from");
+    const tInput = document.getElementById("inp-b2b-filter-date-to");
+    const stSelect = document.getElementById("sel-filter-b2b-status");
+    const crSelect = document.getElementById("sel-filter-b2b-creator");
+
+    if (sInput) sInput.value = "";
+    if (fInput) fInput.value = "";
+    if (tInput) tInput.value = "";
+    if (stSelect) stSelect.value = "all";
+    if (crSelect) crSelect.value = "all";
+
+    document.querySelectorAll("#b2b-date-preset-buttons .btn-preset").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.preset === "all");
+    });
+
+    this.renderB2BTable();
+    if (window.quoteApp) window.quoteApp.showToast("B2B filters reset to default.", "info");
+  }
+
+  renderB2BTable() {
+    const thead = document.getElementById("b2b-admin-table-head");
+    const tbody = document.getElementById("b2b-admin-table-body");
+    if (!tbody || !thead) return;
+
+    const subview = this.b2bSubView || "quotes";
+    const search = this.b2bFilters.search || "";
+    const statusFilter = this.b2bFilters.status || "all";
+    const creatorFilter = this.b2bFilters.creator || "all";
+    const startDate = this.b2bFilters.startDate || "";
+    const endDate = this.b2bFilters.endDate || "";
+
+    // Populate Creator / Sales Rep Select with unique active creators
+    const creatorSelect = document.getElementById("sel-filter-b2b-creator");
+    if (creatorSelect) {
+      const allCreators = new Set();
+      (this.cachedB2BQuotes || []).forEach(q => { if (q.created_by) allCreators.add(q.created_by); });
+      (this.cachedB2BPIs || []).forEach(pi => { if (pi.created_by) allCreators.add(pi.created_by); });
+      const currentSelected = creatorSelect.value || "all";
+      let opts = '<option value="all">👥 All Team Members</option>';
+      Array.from(allCreators).sort().forEach(c => {
+        opts += `<option value="${this.escape(c)}" ${c === currentSelected ? 'selected' : ''}>👤 ${this.escape(c)}</option>`;
+      });
+      creatorSelect.innerHTML = opts;
+    }
+
+    if (subview === "quotes") {
+      thead.innerHTML = `
+        <tr>
+          <th>Quote #</th>
+          <th>Dealer / Partner</th>
+          <th>Contact &amp; Location</th>
+          <th>GSTIN</th>
+          <th>Subtotal</th>
+          <th>Total (Incl. Tax)</th>
+          <th>Status</th>
+          <th>Date</th>
+          <th style="text-align: right;">Actions</th>
+        </tr>
+      `;
+
+      let list = this.cachedB2BQuotes || [];
+
+      // Filter by Search
+      if (search) {
+        list = list.filter(q =>
+          (q.quote_number && q.quote_number.toLowerCase().includes(search)) ||
+          (q.dealer_name && q.dealer_name.toLowerCase().includes(search)) ||
+          (q.gstin && q.gstin.toLowerCase().includes(search)) ||
+          (q.contact_person && q.contact_person.toLowerCase().includes(search))
+        );
+      }
+
+      // Filter by Status
+      if (statusFilter && statusFilter !== "all") {
+        list = list.filter(q => q.status === statusFilter);
+      }
+
+      // Filter by Creator
+      if (creatorFilter && creatorFilter !== "all") {
+        list = list.filter(q => (q.created_by || "").toLowerCase() === creatorFilter.toLowerCase());
+      }
+
+      // Filter by Date Range
+      if (startDate) {
+        list = list.filter(q => {
+          const d = (q.created_at || "").slice(0, 10);
+          return d ? d >= startDate : true;
+        });
+      }
+      if (endDate) {
+        list = list.filter(q => {
+          const d = (q.created_at || "").slice(0, 10);
+          return d ? d <= endDate : true;
+        });
+      }
+
+      this.filteredB2BList = list;
+
+      // Update Mini Metrics Bar
+      const countEl = document.getElementById("b2b-stat-filtered-quotes");
+      const taxableEl = document.getElementById("b2b-stat-filtered-taxable");
+      const totalEl = document.getElementById("b2b-stat-filtered-revenue");
+      const sumTaxable = list.reduce((acc, q) => acc + Number(q.taxable_amount || q.subtotal || 0), 0);
+      const sumTotal = list.reduce((acc, q) => acc + Number(q.total_amount || 0), 0);
+      if (countEl) countEl.textContent = `${list.length} Quotes`;
+      if (taxableEl) taxableEl.textContent = "₹" + Math.round(sumTaxable).toLocaleString("en-IN");
+      if (totalEl) totalEl.textContent = "₹" + Math.round(sumTotal).toLocaleString("en-IN");
+
+      if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding: 25px; color: var(--text-muted);">No B2B commercial quotations match the criteria.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = list.map(q => {
+        const subtotalStr = "₹" + Math.round(Number(q.subtotal || 0)).toLocaleString("en-IN");
+        const totalStr = "₹" + Math.round(Number(q.total_amount || 0)).toLocaleString("en-IN");
+        const dateStr = q.created_at ? this.formatDateDisplay(q.created_at) : "—";
+        let statusBadge = `<span class="badge" style="background: rgba(59,130,246,0.15); color: #60a5fa; font-weight:700;">${this.escape(q.status || "Draft")}</span>`;
+        if (q.status === "Approved" || q.status === "PI Generated") {
+          statusBadge = `<span class="badge" style="background: rgba(16,185,129,0.15); color: #10b981; font-weight:700;">● ${this.escape(q.status)}</span>`;
+        }
+
+        return `
+          <tr>
+            <td><strong style="color: #60a5fa; font-family: monospace; font-size: 0.8rem;">${this.escape(q.quote_number)}</strong></td>
+            <td><div style="font-weight: 700; color: var(--text-main);">${this.escape(q.dealer_name)}</div></td>
+            <td>
+              <div style="font-size: 0.74rem; color: var(--text-secondary);">${this.escape(q.contact_person || "—")}</div>
+              <div style="font-size: 0.72rem; color: var(--text-muted);">${this.escape(q.state || "Telangana")}</div>
+            </td>
+            <td><span style="font-family: monospace; font-size: 0.72rem; color: #a78bfa;">${this.escape(q.gstin || "N/A")}</span></td>
+            <td style="font-size: 0.78rem; color: var(--text-secondary);">${subtotalStr}</td>
+            <td><strong style="color: #10b981; font-size: 0.82rem;">${totalStr}</strong></td>
+            <td>${statusBadge}</td>
+            <td style="font-size: 0.74rem; color: var(--text-muted);">${dateStr}</td>
+            <td style="text-align: right;">
+              <div style="display:flex; gap:6px; justify-content:flex-end;">
+                <a href="b2b/#quotes-list" target="_blank" class="btn btn-secondary btn-sm" style="font-size:0.75rem; padding: 3px 8px; color: #60a5fa; border-color: rgba(59,130,246,0.4);" title="Open in B2B CRM">
+                  👁️ Open
+                </a>
+                <button type="button" class="btn btn-secondary btn-sm" style="font-size:0.75rem; padding: 3px 8px; color: #ef4444; border-color: rgba(239,68,68,0.3);" onclick="window.adminAuth.deleteB2BQuote('${q.id}', '${this.escape(q.quote_number)}')">
+                  🗑️
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+    } else if (subview === "pi") {
+      thead.innerHTML = `
+        <tr>
+          <th>PI #</th>
+          <th>Quote Ref</th>
+          <th>Dealer / Beneficiary</th>
+          <th>GSTIN</th>
+          <th>Designated Bank</th>
+          <th>Total Value</th>
+          <th>Status</th>
+          <th>Issued Date</th>
+          <th style="text-align: right;">Actions</th>
+        </tr>
+      `;
+
+      let list = this.cachedB2BPIs || [];
+
+      // Filter by Search
+      if (search) {
+        list = list.filter(pi =>
+          (pi.pi_number && pi.pi_number.toLowerCase().includes(search)) ||
+          (pi.dealer_name && pi.dealer_name.toLowerCase().includes(search)) ||
+          (pi.quote_number && pi.quote_number.toLowerCase().includes(search)) ||
+          (pi.gstin && pi.gstin.toLowerCase().includes(search))
+        );
+      }
+
+      // Filter by Status
+      if (statusFilter && statusFilter !== "all") {
+        list = list.filter(pi => pi.status === statusFilter);
+      }
+
+      // Filter by Creator
+      if (creatorFilter && creatorFilter !== "all") {
+        list = list.filter(pi => (pi.created_by || "").toLowerCase() === creatorFilter.toLowerCase());
+      }
+
+      // Filter by Date Range
+      if (startDate) {
+        list = list.filter(pi => {
+          const d = (pi.created_at || "").slice(0, 10);
+          return d ? d >= startDate : true;
+        });
+      }
+      if (endDate) {
+        list = list.filter(pi => {
+          const d = (pi.created_at || "").slice(0, 10);
+          return d ? d <= endDate : true;
+        });
+      }
+
+      this.filteredB2BList = list;
+
+      // Update Mini Metrics Bar
+      const countEl = document.getElementById("b2b-stat-filtered-quotes");
+      const taxableEl = document.getElementById("b2b-stat-filtered-taxable");
+      const totalEl = document.getElementById("b2b-stat-filtered-revenue");
+      const sumTaxable = list.reduce((acc, pi) => acc + Number(pi.taxable_amount || 0), 0);
+      const sumTotal = list.reduce((acc, pi) => acc + Number(pi.total_amount || 0), 0);
+      if (countEl) countEl.textContent = `${list.length} PIs`;
+      if (taxableEl) taxableEl.textContent = "₹" + Math.round(sumTaxable).toLocaleString("en-IN");
+      if (totalEl) totalEl.textContent = "₹" + Math.round(sumTotal).toLocaleString("en-IN");
+
+      if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding: 25px; color: var(--text-muted);">No Proforma Invoices (PI) match the criteria.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = list.map(pi => {
+        const totalStr = "₹" + Math.round(Number(pi.total_amount || 0)).toLocaleString("en-IN");
+        const dateStr = pi.created_at ? this.formatDateDisplay(pi.created_at) : "—";
+        const bankName = pi.bank_name || "ICICI Bank";
+
+        return `
+          <tr>
+            <td><strong style="color: #c084fc; font-family: monospace; font-size: 0.8rem;">${this.escape(pi.pi_number)}</strong></td>
+            <td><span style="font-family: monospace; font-size: 0.72rem; color: var(--text-secondary);">${this.escape(pi.quote_number || "Direct PI")}</span></td>
+            <td><div style="font-weight: 700; color: var(--text-main);">${this.escape(pi.dealer_name)}</div></td>
+            <td><span style="font-family: monospace; font-size: 0.72rem; color: #a78bfa;">${this.escape(pi.gstin || "N/A")}</span></td>
+            <td><div style="font-size: 0.74rem; color: var(--text-secondary); max-width: 140px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">🏦 ${this.escape(bankName)}</div></td>
+            <td><strong style="color: #10b981; font-size: 0.85rem;">${totalStr}</strong></td>
+            <td><span class="badge" style="background: rgba(16,185,129,0.15); color: #10b981; font-weight:700;">● Confirmed</span></td>
+            <td style="font-size: 0.74rem; color: var(--text-muted);">${dateStr}</td>
+            <td style="text-align: right;">
+              <div style="display:flex; gap:6px; justify-content:flex-end;">
+                <a href="b2b/#pi-list" target="_blank" class="btn btn-secondary btn-sm" style="font-size:0.75rem; padding: 3px 8px; color: #c084fc; border-color: rgba(168,85,247,0.4);" title="Open PI in B2B CRM">
+                  👁️ Open PI
+                </a>
+                <button type="button" class="btn btn-secondary btn-sm" style="font-size:0.75rem; padding: 3px 8px; color: #ef4444; border-color: rgba(239,68,68,0.3);" onclick="window.adminAuth.deleteB2BPI('${pi.id}', '${this.escape(pi.pi_number)}')">
+                  🗑️
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+    } else if (subview === "dealers") {
+      thead.innerHTML = `
+        <tr>
+          <th>Dealer / Company Name</th>
+          <th>Contact Person</th>
+          <th>Phone / Mobile</th>
+          <th>Email Address</th>
+          <th>GSTIN &amp; State</th>
+          <th>Partner Tier</th>
+          <th>Status</th>
+          <th style="text-align: right;">Portal Action</th>
+        </tr>
+      `;
+
+      let list = this.cachedB2BDealers || [];
+      if (search) {
+        list = list.filter(d =>
+          (d.company_name && d.company_name.toLowerCase().includes(search)) ||
+          (d.contact_person && d.contact_person.toLowerCase().includes(search)) ||
+          (d.gstin && d.gstin.toLowerCase().includes(search)) ||
+          (d.phone && d.phone.toLowerCase().includes(search))
+        );
+      }
+
+      this.filteredB2BList = list;
+
+      const countEl = document.getElementById("b2b-stat-filtered-quotes");
+      const taxableEl = document.getElementById("b2b-stat-filtered-taxable");
+      const totalEl = document.getElementById("b2b-stat-filtered-revenue");
+      if (countEl) countEl.textContent = `${list.length} Dealers`;
+      if (taxableEl) taxableEl.textContent = "—";
+      if (totalEl) totalEl.textContent = "—";
+
+      if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding: 25px; color: var(--text-muted);">No dealer partner records found.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = list.map(d => {
+        const tier = d.tier || "Gold";
+        return `
+          <tr>
+            <td><strong style="color: var(--text-main); font-size: 0.82rem;">${this.escape(d.company_name)}</strong></td>
+            <td><span style="font-size: 0.78rem; color: var(--text-secondary);">${this.escape(d.contact_person || "—")}</span></td>
+            <td><span style="font-size: 0.78rem; color: #10b981;">📞 ${this.escape(d.phone || "—")}</span></td>
+            <td><span style="font-size: 0.75rem; color: var(--text-muted);">${this.escape(d.email || "—")}</span></td>
+            <td><span style="font-family: monospace; font-size: 0.72rem; color: #a78bfa;">${this.escape(d.gstin || "N/A")}</span> <span style="font-size:0.72rem; color:var(--text-muted);">(${this.escape(d.state || "Telangana")})</span></td>
+            <td><span class="badge" style="background: rgba(245,158,11,0.15); color: #f59e0b; font-weight:700;">⭐ ${this.escape(tier)}</span></td>
+            <td><span style="color: #10b981; font-weight:700; font-size: 0.75rem;">● Active</span></td>
+            <td style="text-align: right;">
+              <a href="b2b/#dealers" target="_blank" class="btn btn-secondary btn-sm" style="font-size:0.75rem; padding: 3px 8px; color: #60a5fa; border-color: rgba(59,130,246,0.4);">
+                🏢 View Directory
+              </a>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+  }
+
+  // =========================================================================
+  // B2B EXCEL & CSV EXPORT ENGINE
+  // =========================================================================
+
+  exportB2BToExcel() {
+    const subview = this.b2bSubView || "quotes";
+    const items = this.filteredB2BList || (subview === "pi" ? this.cachedB2BPIs : this.cachedB2BQuotes) || [];
+
+    if (!items || items.length === 0) {
+      if (window.quoteApp) window.quoteApp.showToast("No B2B records found to export for current filter!", "warning");
+      else alert("No records found to export.");
+      return;
+    }
+
+    const escapeCsv = (str) => {
+      if (str === null || str === undefined) return '""';
+      const val = String(str).replace(/"/g, '""');
+      return `"${val}"`;
+    };
+
+    let headers = [];
+    const csvRows = [];
+
+    if (subview === "quotes") {
+      headers = [
+        "Quote Number", "Date", "Time", "Dealer Name", "Contact Person",
+        "Phone", "Email", "State", "GSTIN", "Equipment Quoted",
+        "Subtotal (INR)", "Discount (INR)", "Taxable Amount (INR)",
+        "CGST (INR)", "SGST (INR)", "IGST (INR)", "Total Value (INR)", "Status", "Created By"
+      ];
+      csvRows.push(headers.join(","));
+
+      items.forEach(q => {
+        const dateVal = q.created_at ? this.formatDateDisplay(q.created_at) : "";
+        const timeVal = q.created_at ? this.formatTimeDisplay(q.created_at) : "";
+        let itemSummary = "";
+        try {
+          const parsed = typeof q.items_json === "string" ? JSON.parse(q.items_json) : (q.items_json || []);
+          itemSummary = parsed.map(it => `${it.name || 'Item'} (x${it.qty || 1})`).join("; ");
+        } catch (_) {}
+
+        csvRows.push([
+          escapeCsv(q.quote_number),
+          escapeCsv(dateVal),
+          escapeCsv(timeVal),
+          escapeCsv(q.dealer_name),
+          escapeCsv(q.contact_person),
+          escapeCsv(q.phone),
+          escapeCsv(q.email),
+          escapeCsv(q.state),
+          escapeCsv(q.gstin),
+          escapeCsv(itemSummary),
+          escapeCsv(Number(q.subtotal || 0)),
+          escapeCsv(Number(q.discount_total || 0)),
+          escapeCsv(Number(q.taxable_amount || 0)),
+          escapeCsv(Number(q.cgst_amount || 0)),
+          escapeCsv(Number(q.sgst_amount || 0)),
+          escapeCsv(Number(q.igst_amount || 0)),
+          escapeCsv(Number(q.total_amount || 0)),
+          escapeCsv(q.status || "Draft"),
+          escapeCsv(q.created_by || "B2B Team")
+        ].join(","));
+      });
+
+    } else if (subview === "pi") {
+      headers = [
+        "PI Number", "Quote Ref", "Date", "Time", "Dealer / Company Name",
+        "Contact Person", "Phone", "Email", "State", "GSTIN",
+        "Taxable Base (INR)", "CGST (INR)", "SGST (INR)", "IGST (INR)", "Total Value (INR)",
+        "Designated Bank", "Payment Terms", "Status", "Issued By"
+      ];
+      csvRows.push(headers.join(","));
+
+      items.forEach(pi => {
+        const dateVal = pi.created_at ? this.formatDateDisplay(pi.created_at) : "";
+        const timeVal = pi.created_at ? this.formatTimeDisplay(pi.created_at) : "";
+
+        csvRows.push([
+          escapeCsv(pi.pi_number),
+          escapeCsv(pi.quote_number || "Direct PI"),
+          escapeCsv(dateVal),
+          escapeCsv(timeVal),
+          escapeCsv(pi.dealer_name),
+          escapeCsv(pi.contact_person),
+          escapeCsv(pi.phone),
+          escapeCsv(pi.email),
+          escapeCsv(pi.state),
+          escapeCsv(pi.gstin),
+          escapeCsv(Number(pi.taxable_amount || 0)),
+          escapeCsv(Number(pi.cgst_amount || 0)),
+          escapeCsv(Number(pi.sgst_amount || 0)),
+          escapeCsv(Number(pi.igst_amount || 0)),
+          escapeCsv(Number(pi.total_amount || 0)),
+          escapeCsv(pi.bank_name || "ICICI Bank"),
+          escapeCsv(pi.payment_terms || "Standard"),
+          escapeCsv(pi.status || "Issued"),
+          escapeCsv(pi.created_by || "Manager")
+        ].join(","));
+      });
+
+    } else {
+      headers = ["Company Name", "Contact Person", "Phone", "Email", "State", "GSTIN", "Tier", "Status"];
+      csvRows.push(headers.join(","));
+
+      items.forEach(d => {
+        csvRows.push([
+          escapeCsv(d.company_name),
+          escapeCsv(d.contact_person),
+          escapeCsv(d.phone),
+          escapeCsv(d.email),
+          escapeCsv(d.state),
+          escapeCsv(d.gstin),
+          escapeCsv(d.tier || "Gold"),
+          escapeCsv("Active")
+        ].join(","));
+      });
+    }
+
+    // Add UTF-8 BOM (\uFEFF) so Excel opens it with full currency symbol & character support
+    const csvContent = "\uFEFF" + csvRows.join("\r\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+
+    const fromDate = this.b2bFilters.startDate || "All";
+    const toDate = this.b2bFilters.endDate || "All";
+    const filename = `B2B_Report_${subview.toUpperCase()}_${fromDate}_to_${toDate}.csv`;
+
+    const downloadLink = document.createElement("a");
+    downloadLink.href = url;
+    downloadLink.setAttribute("download", filename);
+    document.body.appendChild(downloadLink);
+    downloadLink.click();
+    document.body.removeChild(downloadLink);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+    if (window.quoteApp) {
+      window.quoteApp.showToast(`✅ Exported ${items.length} B2B ${subview} records to Excel successfully!`, "success");
+    }
+  }
+
+  // =========================================================================
+  // B2B PRINTABLE REPORT ENGINE
+  // =========================================================================
+
+  printB2BReport() {
+    const subview = this.b2bSubView || "quotes";
+    const items = this.filteredB2BList || (subview === "pi" ? this.cachedB2BPIs : this.cachedB2BQuotes) || [];
+
+    if (!items || items.length === 0) {
+      if (window.quoteApp) window.quoteApp.showToast("No B2B records to print for current filter!", "warning");
+      else alert("No records found to print.");
+      return;
+    }
+
+    const companyName = this.companyConfig?.company_name || "KehanSri Solar & K Energy Solutions";
+    const companyPhone = this.companyConfig?.company_phone || "+91 9493858086";
+    const companyEmail = this.companyConfig?.company_email || "sales@kehansrisolar.com";
+
+    const filterRangeText = (this.b2bFilters.startDate || this.b2bFilters.endDate)
+      ? `${this.b2bFilters.startDate || 'Start'} to ${this.b2bFilters.endDate || 'Today'}`
+      : "All Time";
+
+    const subviewTitle = subview === "pi" ? "Proforma Invoices (PI) Commercial Report" : (subview === "dealers" ? "Authorized Dealer Partner Directory" : "Commercial Quotations Registry Report");
+
+    let totalTaxable = 0;
+    let totalTax = 0;
+    let grandTotal = 0;
+
+    items.forEach(it => {
+      totalTaxable += Number(it.taxable_amount || it.subtotal || 0);
+      totalTax += (Number(it.cgst_amount || 0) + Number(it.sgst_amount || 0) + Number(it.igst_amount || 0));
+      grandTotal += Number(it.total_amount || 0);
+    });
+
+    let tableHeadersHtml = "";
+    let tableRowsHtml = "";
+
+    if (subview === "pi") {
+      tableHeadersHtml = `
+        <th>PI Number</th>
+        <th>Linked Quote</th>
+        <th>Date</th>
+        <th>Dealer / Customer</th>
+        <th>GSTIN</th>
+        <th>Designated Bank</th>
+        <th style="text-align: right;">Taxable Base</th>
+        <th style="text-align: right;">GST (INR)</th>
+        <th style="text-align: right;">Total Amount</th>
+        <th>Status</th>
+      `;
+      tableRowsHtml = items.map((pi, idx) => `
+        <tr style="background: ${idx % 2 === 0 ? '#ffffff' : '#f8fafc'};">
+          <td style="font-weight: 700; color: #1e3a8a;">${this.escape(pi.pi_number)}</td>
+          <td style="color: #64748b;">${this.escape(pi.quote_number || 'Direct PI')}</td>
+          <td>${pi.created_at ? this.formatDateDisplay(pi.created_at) : '—'}</td>
+          <td><strong>${this.escape(pi.dealer_name)}</strong></td>
+          <td style="font-family: monospace; font-size: 11px;">${this.escape(pi.gstin || 'N/A')}</td>
+          <td>${this.escape(pi.bank_name || 'ICICI Bank')}</td>
+          <td style="text-align: right;">₹${Math.round(Number(pi.taxable_amount || 0)).toLocaleString('en-IN')}</td>
+          <td style="text-align: right; color: #64748b;">₹${Math.round(Number(pi.cgst_amount || 0) + Number(pi.sgst_amount || 0) + Number(pi.igst_amount || 0)).toLocaleString('en-IN')}</td>
+          <td style="text-align: right; font-weight: 800; color: #059669;">₹${Math.round(Number(pi.total_amount || 0)).toLocaleString('en-IN')}</td>
+          <td><span style="background: #d1fae5; color: #065f46; padding: 2px 6px; border-radius: 4px; font-weight: 700; font-size: 10px;">Confirmed</span></td>
+        </tr>
+      `).join("");
+
+    } else if (subview === "quotes") {
+      tableHeadersHtml = `
+        <th>Quote #</th>
+        <th>Date</th>
+        <th>Dealer / Partner</th>
+        <th>Contact &amp; Location</th>
+        <th>GSTIN</th>
+        <th style="text-align: right;">Subtotal</th>
+        <th style="text-align: right;">Taxable Amount</th>
+        <th style="text-align: right;">GST Outflow</th>
+        <th style="text-align: right;">Gross Total</th>
+        <th>Status</th>
+      `;
+      tableRowsHtml = items.map((q, idx) => `
+        <tr style="background: ${idx % 2 === 0 ? '#ffffff' : '#f8fafc'};">
+          <td style="font-weight: 700; color: #1e3a8a;">${this.escape(q.quote_number)}</td>
+          <td>${q.created_at ? this.formatDateDisplay(q.created_at) : '—'}</td>
+          <td><strong>${this.escape(q.dealer_name)}</strong></td>
+          <td>${this.escape(q.contact_person || '—')} (${this.escape(q.state || 'Telangana')})</td>
+          <td style="font-family: monospace; font-size: 11px;">${this.escape(q.gstin || 'N/A')}</td>
+          <td style="text-align: right;">₹${Math.round(Number(q.subtotal || 0)).toLocaleString('en-IN')}</td>
+          <td style="text-align: right;">₹${Math.round(Number(q.taxable_amount || 0)).toLocaleString('en-IN')}</td>
+          <td style="text-align: right; color: #64748b;">₹${Math.round(Number(q.cgst_amount || 0) + Number(q.sgst_amount || 0) + Number(q.igst_amount || 0)).toLocaleString('en-IN')}</td>
+          <td style="text-align: right; font-weight: 800; color: #059669;">₹${Math.round(Number(q.total_amount || 0)).toLocaleString('en-IN')}</td>
+          <td><span style="background: #e0e7ff; color: #3730a3; padding: 2px 6px; border-radius: 4px; font-weight: 700; font-size: 10px;">${this.escape(q.status || 'Draft')}</span></td>
+        </tr>
+      `).join("");
+
+    } else {
+      tableHeadersHtml = `
+        <th>Dealer / Company Name</th>
+        <th>Contact Person</th>
+        <th>Phone</th>
+        <th>Email</th>
+        <th>State</th>
+        <th>GSTIN</th>
+        <th>Tier</th>
+        <th>Status</th>
+      `;
+      tableRowsHtml = items.map((d, idx) => `
+        <tr style="background: ${idx % 2 === 0 ? '#ffffff' : '#f8fafc'};">
+          <td><strong>${this.escape(d.company_name)}</strong></td>
+          <td>${this.escape(d.contact_person || '—')}</td>
+          <td>${this.escape(d.phone || '—')}</td>
+          <td>${this.escape(d.email || '—')}</td>
+          <td>${this.escape(d.state || 'Telangana')}</td>
+          <td style="font-family: monospace;">${this.escape(d.gstin || 'N/A')}</td>
+          <td>⭐ ${this.escape(d.tier || 'Gold')}</td>
+          <td><span style="color: #059669; font-weight: 700;">● Active</span></td>
+        </tr>
+      `).join("");
+    }
+
+    const printHtml = `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>B2B Report - ${this.escape(companyName)}</title>
+        <style>
+          body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            color: #0f172a;
+            background: #ffffff;
+            font-size: 11.5px;
+          }
+          .header-box {
+            border-bottom: 2px solid #2563eb;
+            padding-bottom: 12px;
+            margin-bottom: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+          }
+          .comp-title {
+            font-size: 20px;
+            font-weight: 800;
+            color: #1e3a8a;
+          }
+          .report-title {
+            font-size: 15px;
+            font-weight: 700;
+            color: #0f172a;
+            margin-top: 4px;
+          }
+          .summary-cards {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 16px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 10px 14px;
+          }
+          .summary-card {
+            flex: 1;
+          }
+          .card-lbl {
+            font-size: 9.5px;
+            font-weight: 700;
+            color: #64748b;
+            text-transform: uppercase;
+          }
+          .card-val {
+            font-size: 14px;
+            font-weight: 800;
+            color: #0f172a;
+            margin-top: 2px;
+          }
+          table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+          }
+          th {
+            background: #1e293b;
+            color: #ffffff;
+            font-weight: 700;
+            text-align: left;
+            padding: 7px 9px;
+            font-size: 10.5px;
+          }
+          td {
+            padding: 7px 9px;
+            border-bottom: 1px solid #e2e8f0;
+            font-size: 11px;
+          }
+          .total-row td {
+            font-weight: 800;
+            background: #eff6ff;
+            border-top: 2px solid #2563eb;
+            border-bottom: 2px solid #2563eb;
+          }
+          @media print {
+            .no-print { display: none !important; }
+            body { padding: 0; }
+          }
+        </style>
+      </head>
+      <body>
+        <div class="no-print" style="margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; background: #eff6ff; padding: 10px 16px; border-radius: 6px;">
+          <div><strong>🖨️ Print Preview Mode</strong> &bull; Click Print or press Ctrl+P / Cmd+P</div>
+          <button onclick="window.print()" style="background: #2563eb; color: #fff; border: none; padding: 6px 14px; border-radius: 4px; font-weight: bold; cursor: pointer;">
+            Print / Save PDF
+          </button>
+        </div>
+
+        <div class="header-box">
+          <div>
+            <div class="comp-title">🏢 ${this.escape(companyName)}</div>
+            <div class="report-title">${this.escape(subviewTitle)}</div>
+            <div style="color: #64748b; font-size: 11px; margin-top: 2px;">
+              Filter Range: <strong>${this.escape(filterRangeText)}</strong> &bull; Status: <strong>${this.escape(this.b2bFilters.status || 'All')}</strong>
+            </div>
+          </div>
+          <div style="text-align: right; color: #64748b; font-size: 11px;">
+            <div>Phone: ${this.escape(companyPhone)}</div>
+            <div>Email: ${this.escape(companyEmail)}</div>
+            <div>Generated: ${new Date().toLocaleString('en-IN')}</div>
+          </div>
+        </div>
+
+        <div class="summary-cards">
+          <div class="summary-card">
+            <div class="card-lbl">Total Records</div>
+            <div class="card-val">${items.length}</div>
+          </div>
+          <div class="summary-card">
+            <div class="card-lbl">Taxable Base</div>
+            <div class="card-val" style="color: #2563eb;">₹${Math.round(totalTaxable).toLocaleString('en-IN')}</div>
+          </div>
+          <div class="summary-card">
+            <div class="card-lbl">Total GST Base</div>
+            <div class="card-val" style="color: #7c3aed;">₹${Math.round(totalTax).toLocaleString('en-IN')}</div>
+          </div>
+          <div class="summary-card">
+            <div class="card-lbl">Gross Commercial Total</div>
+            <div class="card-val" style="color: #059669;">₹${Math.round(grandTotal).toLocaleString('en-IN')}</div>
+          </div>
+        </div>
+
+        <table>
+          <thead>
+            <tr>${tableHeadersHtml}</tr>
+          </thead>
+          <tbody>
+            ${tableRowsHtml}
+            ${subview !== "dealers" ? `
+            <tr class="total-row">
+              <td colspan="${subview === 'pi' ? 6 : 5}">TOTAL SUMMARY (${items.length} Records)</td>
+              <td style="text-align: right;">₹${Math.round(totalTaxable).toLocaleString('en-IN')}</td>
+              <td style="text-align: right;">₹${Math.round(totalTax).toLocaleString('en-IN')}</td>
+              <td style="text-align: right; color: #059669;">₹${Math.round(grandTotal).toLocaleString('en-IN')}</td>
+              <td></td>
+            </tr>
+            ` : ''}
+          </tbody>
+        </table>
+
+        <div style="text-align: center; color: #94a3b8; font-size: 10px; margin-top: 24px; border-top: 1px solid #e2e8f0; padding-top: 10px;">
+          Generated automatically by QuoteCraft Pro &bull; Official B2B Commercial Registry
+        </div>
+
+        <script>
+          setTimeout(function() { window.print(); }, 400);
+        </script>
+      </body>
+      </html>
+    `;
+
+    const printWin = window.open("", "_blank");
+    if (printWin) {
+      printWin.document.open();
+      printWin.document.write(printHtml);
+      printWin.document.close();
+    } else {
+      window.print();
+    }
+  }
+
+  async deleteB2BRecordFromSupabase(table, id) {
+    if (!window.cloudDb || !window.cloudDb.isCloudConfigured()) return false;
+    const baseUrl = window.cloudDb.cloudUrl;
+    const headers = window.cloudDb.getSupabaseHeaders();
+    try {
+      const resp = await fetch(`${baseUrl}/rest/v1/${table}?id=eq.${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({
+          is_deleted: 1,
+          deleted_by: this.username || "ADMIN",
+          deleted_at: new Date().toISOString()
+        })
+      });
+      if (resp.ok) return true;
+      if (resp.status === 400) {
+        const delResp = await fetch(`${baseUrl}/rest/v1/${table}?id=eq.${encodeURIComponent(id)}`, {
+          method: "DELETE",
+          headers
+        });
+        return delResp.ok;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  async deleteB2BQuote(id, quoteNum) {
+    if (!this.isAdmin) {
+      if (window.quoteApp) window.quoteApp.showToast("⛔ Only Administrators can delete commercial quotes.", "error");
+      return;
+    }
+    if (!confirm(`⚠️ Permanently delete B2B commercial quotation ${quoteNum || id}?`)) return;
+
+    try {
+      let deleted = false;
+      if (this.isLocalServerHost()) {
+        try {
+          const resp = await fetch(this.getApiBase() + `/api/b2b/quotes/${encodeURIComponent(id)}`, {
+            method: "DELETE",
+            headers: this.token ? { "Authorization": `Bearer ${this.token}` } : {}
+          });
+          if (resp.ok) {
+            const data = await resp.json();
+            if (data.success) {
+              deleted = true;
+              this.deleteB2BRecordFromSupabase("b2b_quotations", id).catch(() => {});
+            } else {
+              if (window.quoteApp) window.quoteApp.showToast(data.error || "Failed to delete quote", "error");
+              return;
+            }
+          }
+        } catch (_) {}
+      }
+
+      if (!deleted) {
+        deleted = await this.deleteB2BRecordFromSupabase("b2b_quotations", id);
+      }
+
+      if (deleted) {
+        if (window.quoteApp) window.quoteApp.showToast(`🗑️ Commercial quote ${quoteNum} deleted.`, "info");
+        await this.loadB2BData();
+        await this.loadUnifiedExecutiveDashboard();
+      } else {
+        if (window.quoteApp) window.quoteApp.showToast("Failed to delete quote", "error");
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
+  async deleteB2BPI(id, piNum) {
+    if (!this.isAdmin) {
+      if (window.quoteApp) window.quoteApp.showToast("⛔ Only Administrators can delete proforma invoices.", "error");
+      return;
+    }
+    if (!confirm(`⚠️ Permanently delete Proforma Invoice ${piNum || id}?`)) return;
+
+    try {
+      let deleted = false;
+      if (this.isLocalServerHost()) {
+        try {
+          const resp = await fetch(this.getApiBase() + `/api/b2b/proforma/${encodeURIComponent(id)}`, {
+            method: "DELETE",
+            headers: this.token ? { "Authorization": `Bearer ${this.token}` } : {}
+          });
+          if (resp.ok) {
+            const data = await resp.json();
+            if (data.success) {
+              deleted = true;
+              this.deleteB2BRecordFromSupabase("b2b_proforma_invoices", id).catch(() => {});
+            } else {
+              if (window.quoteApp) window.quoteApp.showToast(data.error || "Failed to delete PI", "error");
+              return;
+            }
+          }
+        } catch (_) {}
+      }
+
+      if (!deleted) {
+        deleted = await this.deleteB2BRecordFromSupabase("b2b_proforma_invoices", id);
+      }
+
+      if (deleted) {
+        if (window.quoteApp) window.quoteApp.showToast(`🗑️ Proforma Invoice ${piNum} deleted.`, "info");
+        await this.loadB2BData();
+        await this.loadUnifiedExecutiveDashboard();
+      } else {
+        if (window.quoteApp) window.quoteApp.showToast("Failed to delete PI", "error");
+      }
+    } catch (e) {
+      console.error(e);
     }
   }
 
